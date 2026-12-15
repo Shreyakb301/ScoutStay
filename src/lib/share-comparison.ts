@@ -9,6 +9,9 @@
  * raw ("r"), so decoding can dispatch without guessing.
  */
 
+import { encodePayload, decodePayload } from "@/lib/share-payload";
+import { highlightCategories } from "@/lib/listing-highlights";
+import { sanitizeListingPhotoUrl } from "@/lib/listing-photos";
 import { ALL_FACILITY_IDS } from "@/lib/facilities";
 import { PLATFORM_OPTIONS, TRAVELER_TYPES } from "@/lib/mock-data";
 import type { CategoryId, ScoreWeights } from "@/lib/scoring";
@@ -80,6 +83,12 @@ interface CompactStay {
   rt?: number;
   rc?: number;
   sf?: number;
+  amenities?: string[];
+  images?: string[];
+  safety?: string[];
+  bookingRequirements?: string[];
+  highlights?: StayListing["highlights"];
+  bookingPrice?: StayListing["bookingPrice"];
 }
 
 interface CompactState {
@@ -98,56 +107,6 @@ const VALID_PLATFORMS = new Set<string>(
 );
 const VALID_FACILITIES = new Set<string>(ALL_FACILITY_IDS);
 
-// --- base64url helpers -----------------------------------------------------
-
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function base64UrlToBytes(input: string): Uint8Array<ArrayBuffer> {
-  const padded = input.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-// --- gzip helpers (graceful fallback when unavailable) ---------------------
-
-function supportsCompression(): boolean {
-  return (
-    typeof CompressionStream !== "undefined" &&
-    typeof DecompressionStream !== "undefined"
-  );
-}
-
-async function gzip(
-  bytes: Uint8Array<ArrayBuffer>
-): Promise<Uint8Array<ArrayBuffer>> {
-  const stream = new CompressionStream("gzip");
-  const writer = stream.writable.getWriter();
-  void writer.write(bytes);
-  void writer.close();
-  const buffer = await new Response(stream.readable).arrayBuffer();
-  return new Uint8Array(buffer);
-}
-
-async function gunzip(
-  bytes: Uint8Array<ArrayBuffer>
-): Promise<Uint8Array<ArrayBuffer>> {
-  const stream = new DecompressionStream("gzip");
-  const writer = stream.writable.getWriter();
-  void writer.write(bytes);
-  void writer.close();
-  const buffer = await new Response(stream.readable).arrayBuffer();
-  return new Uint8Array(buffer);
-}
-
 // --- compact (de)serialization ---------------------------------------------
 
 function toCompact(state: ShareState): CompactState {
@@ -161,6 +120,12 @@ function toCompact(state: ShareState): CompactState {
         u: stay.url,
         p: stay.platform,
         pr: stay.pricePerNight,
+        images: stay.images,
+        amenities: stay.amenities,
+        highlights: stay.highlights,
+        safety: stay.safety,
+        bookingRequirements: stay.bookingRequirements,
+        bookingPrice: stay.bookingPrice,
       };
       if (stay.cleaningFee) compact.cl = stay.cleaningFee;
       if (stay.taxesAndFees) compact.tx = stay.taxesAndFees;
@@ -204,7 +169,7 @@ function isCompactState(value: unknown): value is CompactState {
     obj.w.length === WEIGHT_ORDER.length &&
     obj.w.every((n) => typeof n === "number" && Number.isFinite(n)) &&
     Array.isArray(obj.s) &&
-    obj.s.length >= 2 &&
+    obj.s.length >= 2 && obj.s.length <= 5 &&
     obj.s.every(
       (item) =>
         item &&
@@ -229,6 +194,22 @@ function fromCompact(compact: CompactState): ShareState {
       platform,
       pricePerNight: typeof item.pr === "string" ? item.pr : "",
     };
+    for (const key of ["amenities", "bookingRequirements", "safety"] as const) {
+      const list = item[key];
+      if (Array.isArray(list) && list.every(value => typeof value === "string")) stay[key] = list;
+    }
+    if (Array.isArray(item.images)) {
+      stay.images = item.images.filter(src => typeof src === "string" &&
+        sanitizeListingPhotoUrl(src) && /(^|\.)muscache\.com$/i.test(new URL(src).hostname)).slice(0, 8);
+    }
+    const details = item.highlights;
+    if (details && highlightCategories.every(key => Array.isArray(details[key]) &&
+        details[key].every(value => typeof value === "string"))) stay.highlights = details;
+    const quote = item.bookingPrice;
+    if (quote && typeof quote.amount === "string" && typeof quote.currency === "string" &&
+        typeof quote.checkIn === "string" && typeof quote.checkOut === "string" &&
+        Number.isFinite(quote.nights) && Number.isFinite(quote.guests) &&
+        typeof quote.startingFrom === "boolean") stay.bookingPrice = quote;
     if (typeof item.cl === "string") stay.cleaningFee = item.cl;
     if (typeof item.tx === "string") stay.taxesAndFees = item.tx;
     if (typeof item.pk === "string") stay.parkingPerNight = item.pk;
@@ -273,34 +254,12 @@ function fromCompact(compact: CompactState): ShareState {
 
 /** Encode comparison state to a URL-safe token (gzipped when supported). */
 export async function encodeComparison(state: ShareState): Promise<string> {
-  const json = JSON.stringify(toCompact(state));
-  const raw = new Uint8Array(new TextEncoder().encode(json));
-  if (supportsCompression()) {
-    try {
-      return `g${bytesToBase64Url(await gzip(raw))}`;
-    } catch {
-      // fall through to raw on any stream failure
-    }
-  }
-  return `r${bytesToBase64Url(raw)}`;
+  return encodePayload(toCompact(state));
 }
 
-/** Decode a token back to comparison state, or null if it's unusable. */
-export async function decodeComparison(
-  token: string
-): Promise<ShareState | null> {
+export async function decodeComparison(token: string): Promise<ShareState | null> {
   try {
-    const mode = token[0];
-    const body = token.slice(1);
-    if (!body) return null;
-    let bytes = base64UrlToBytes(body);
-    if (mode === "g") {
-      if (!supportsCompression()) return null;
-      bytes = await gunzip(bytes);
-    } else if (mode !== "r") {
-      return null;
-    }
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    const parsed = await decodePayload(token);
     if (!isCompactState(parsed)) return null;
     return fromCompact(parsed);
   } catch {

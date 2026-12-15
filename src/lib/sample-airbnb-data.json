@@ -1,8 +1,20 @@
 [
   {
     "key": "A",
+    "rating": 4.92,
+    "reviewCount": 154,
+    "safety": ["Carbon monoxide alarm", "Smoke alarm", "Must climb stairs"],
+    "price": {
+      "amount": "$330",
+      "nights": 2,
+      "guests": 1,
+      "currency": "USD",
+      "checkIn": "2027-01-08",
+      "checkOut": "2027-01-10",
+      "startingFrom": false
+    },
     "name": "Branson Condo • Silver Dollar City • Pool • Games",
-    "url": "https://www.airbnb.com/rooms/1606830727902999741?check_in=2026-08-28&check_out=2026-08-30",
+    "url": "https://www.airbnb.com/rooms/1606830727902999741?check_in=2027-01-08&check_out=2027-01-10",
     "locationLabel": "Branson, Missouri",
     "latitude": 36.6392,
     "longitude": -93.3053,
@@ -25,15 +37,28 @@
       "source": "estimate"
     },
     "bookingRequirements": [
-      "Check-in after 4:00 PM",
-      "Checkout before 10:00 AM",
-      "Review the cancellation policy before booking"
+      "Check-in after 3:00 PM",
+      "Checkout before 11:00 AM",
+      "Self check-in with smart lock"
     ],
     "houseRules": [
       "No smoking",
       "No parties or events",
       "Pets are not allowed"
     ],
+    "highlights": {
+      "neighborhood": [
+        "Ozark location: Close to Silver Dollar City, Table Rock Lake, and scenic hiking trails."
+      ],
+      "property": [
+        "Resort access: Shared amenities include an outdoor pool, hot tub, and game room.",
+        "Breakfast for a fee: Elevated morning fare includes organic cakes, fine teas, and scrambled eggs with Meaux mustard."
+      ],
+      "booking": [
+        "Free cancellation before January 7. Cancel before check-in on January 8 for a partial refund."
+      ],
+      "houseRules": []
+    },
     "neighborhoodHighlights": {
       "radiusMeters": 800,
       "food": { "count": 0, "names": [] },
@@ -90,8 +115,20 @@
   },
   {
     "key": "B",
+    "rating": 4.85,
+    "reviewCount": 87,
+    "safety": ["Carbon monoxide alarm", "Smoke alarm", "Exterior security cameras on property"],
+    "price": {
+      "amount": "$260",
+      "nights": 2,
+      "guests": 1,
+      "currency": "USD",
+      "checkIn": "2027-01-08",
+      "checkOut": "2027-01-10",
+      "startingFrom": false
+    },
     "name": "Ozark Romance - Log Cabin w/Hot Tub & Jacuzzi",
-    "url": "https://www.airbnb.com/rooms/1268229204094838202?check_in=2026-08-28&check_out=2026-08-30",
+    "url": "https://www.airbnb.com/rooms/1268229204094838202?check_in=2027-01-08&check_out=2027-01-10",
     "locationLabel": "Hollister, Missouri",
     "latitude": 36.62587,
     "longitude": -93.21959,
@@ -116,13 +153,25 @@
     "bookingRequirements": [
       "Check-in after 4:00 PM",
       "Checkout before 10:00 AM",
-      "Review the cancellation policy before booking"
+      "Free cancellation before January 5"
     ],
     "houseRules": [
       "No smoking",
       "No parties or events",
       "Pets are not allowed"
     ],
+    "highlights": {
+      "neighborhood": [
+        "Quiet wooded setting: Minutes from downtown Hollister, Lake Taneycomo, and local dining."
+      ],
+      "property": [
+        "Private spa deck: Features a private hot tub, indoor fireplace, and outdoor kitchen."
+      ],
+      "booking": [
+        "Flexible check-in: Smart lock access available anytime after 4:00 PM."
+      ],
+      "houseRules": []
+    },
     "neighborhoodHighlights": {
       "radiusMeters": 800,
       "food": { "count": 1, "names": ["Hook & Ladder Pizza Co."] },

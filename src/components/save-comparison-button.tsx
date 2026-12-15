@@ -55,7 +55,7 @@ export function SaveComparisonButton({
       ) : (
         <>
           <Bookmark className="size-4" />
-          Save comparison
+          Save
         </>
       )}
     </Button>

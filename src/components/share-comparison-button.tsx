@@ -14,8 +14,8 @@ import {
 type ShareState_ = "idle" | "copied" | "long" | "failed";
 
 const LABELS: Record<ShareState_, string> = {
-  idle: "Copy share link",
-  copied: "Link copied!",
+  idle: "Share",
+  copied: "Link copied",
   long: "Link is large, copied",
   failed: "Couldn't copy link",
 };
@@ -73,7 +73,7 @@ export function ShareComparisonButton({ state }: { state: ShareState }) {
         : "size-4";
 
   return (
-    <Button type="button" variant="outline" size="sm" onClick={handleShare}>
+    <Button type="button" onClick={handleShare}>
       <Icon className={iconClass} />
       {LABELS[status]}
     </Button>
