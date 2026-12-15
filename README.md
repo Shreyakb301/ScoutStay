@@ -135,7 +135,7 @@ npm run dev                  # Open http://localhost:3000
 <details>
 <summary><b>Production, Storage &amp; Security Notes</b></summary>
 
-- **Zero database required:** Saved comparisons live in browser `localStorage`; share links use gzip-compressed base64url state inside the URL.
+- **Short share links** store a compressed snapshot of each shared brief or comparison. Anyone with the link can open it. Snapshots include trip details and saved places and have no automatic expiry. Development uses the ignored `.next-dev/shares` folder by default. For production, connect an Upstash Redis store and set `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`) on the server. Without a working store, sharing falls back to the original self-contained URL. Existing links still work.
 - **OpenStreetMap rate limits:** Public Nominatim/Overpass endpoints suit development and light traffic; use self-hosted or commercial providers and shared rate-limit storage for high-traffic production.
 - **Estimates disclosure:** Transit, walking, and cycling durations use straight-line distance and typical speeds (not live transit schedules).
 - **Hardening:** Costly API routes are rate-limited, AI payloads are bounded, API keys stay server-side, and global security headers are configured in `next.config.ts`. Run `npm audit --omit=dev` during dependency maintenance.

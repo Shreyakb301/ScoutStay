@@ -1,7 +1,6 @@
 /**
  * Shareable comparison links — encode the full comparison state (traveler
- * type, stays, preference weights) into a single URL-safe string, entirely
- * client-side. No backend, no shortener service.
+ * type, stays, preference weights) into a URL-safe token with optional server-side shortening.
  *
  * Encoding pipeline:
  *   compact JSON  ->  UTF-8 bytes  ->  gzip (when available)  ->  base64url
@@ -9,6 +8,7 @@
  * raw ("r"), so decoding can dispatch without guessing.
  */
 
+import { resolveShare, shortenShare } from "./short-share";
 import { encodePayload, decodePayload } from "@/lib/share-payload";
 import { highlightCategories } from "@/lib/listing-highlights";
 import { sanitizeListingPhotoUrl } from "@/lib/listing-photos";
@@ -272,7 +272,7 @@ export async function buildShareUrl(
   state: ShareState,
   pathname = "/brief"
 ): Promise<string> {
-  const token = await encodeComparison(state);
+  const token = await shortenShare(await encodeComparison(state));
   const base =
     typeof window !== "undefined"
       ? window.location.origin
@@ -286,7 +286,7 @@ export async function readSharedComparison(
 ): Promise<ShareState | null> {
   const token = new URLSearchParams(search).get(SHARE_PARAM);
   if (!token) return null;
-  return decodeComparison(token);
+  return decodeComparison(await resolveShare(token));
 }
 
 /** A ComparisonRequest view of share state, for handing to the dashboard. */

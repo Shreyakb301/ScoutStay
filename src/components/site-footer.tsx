@@ -5,7 +5,6 @@ export function SiteFooter() {
         <p className="eyebrow">
           © {new Date().getFullYear()} ScoutStay
         </p>
-        <p className="eyebrow">Firecrawl · OpenStreetMap · explainable scoring</p>
       </div>
     </footer>
   );

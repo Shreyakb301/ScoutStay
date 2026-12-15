@@ -77,6 +77,7 @@ export function DecisionWorkspace() {
 
   const [submitted, setSubmitted] = useState<ComparisonRequest | null>(null);
   const [loadedWeights, setLoadedWeights] = useState<ScoreWeights | null>(null);
+  const [shareError, setShareError] = useState(false);
   const [restoring, setRestoring] = useState(false);
 
   const updateStay = (
@@ -164,6 +165,7 @@ export function DecisionWorkspace() {
     setRestoring(true);
     readSharedComparison(window.location.search)
       .then((shared) => {
+        if (active && !shared) setShareError(true);
         if (active && shared) {
           const request = toComparisonRequest(shared);
           setStays(request.stays.map(prepareReview));
@@ -245,6 +247,10 @@ export function DecisionWorkspace() {
       </div>
     );
   }
+
+  if (shareError) return (
+    <p role="alert">This shared brief could not be opened. <a className="underline" href="/brief">Start a new brief</a></p>
+  );
 
   if (phase === "intake") {
     return (

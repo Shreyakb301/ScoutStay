@@ -1,3 +1,4 @@
+import { resolveShare, shortenShare } from "./short-share";
 import { decodePayload, encodePayload } from "./share-payload";
 import { isValidAirbnbUrl } from "./listing-normalizer";
 import { sanitizeListingPhotoUrl } from "./listing-photos";
@@ -70,13 +71,13 @@ function snapshot(item: SharedListing): SharedListing {
 export async function shareListings(listings: SharedListing[], places: PlaceRef[]) {
   const token = await encodePayload({ listings: listings.map(snapshot), places });
   if (token.length > 64000) throw new Error("Link too large");
-  return window.location.origin + "/compare#stays=" + token;
+  return window.location.origin + "/compare#stays=" + await shortenShare(token);
 }
 
 export async function readListings(token: string) {
   if (token.length > 64000) return null;
   try {
-    const data = await decodePayload(token) as { listings: SharedListing[]; places: PlaceRef[] };
+    const data = await decodePayload(await resolveShare(token)) as { listings: SharedListing[]; places: PlaceRef[] };
     if (!Array.isArray(data.listings) || data.listings.length !== 2 ||
         !Array.isArray(data.places) || !data.places.every(place => coordinates(place) &&
           typeof place.name === "string" && typeof place.id === "string" &&

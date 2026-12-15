@@ -30,3 +30,22 @@ test("reads the guest score and ignores host ratings", () => {
   assert.deepEqual(readGuestRating("", "Rated 4.92 out of 5 stars from 1,204 reviews"), {rating:4.92, reviewCount:1204});
   assert.deepEqual(readGuestRating("", "Hosted by Sue 4.9 · 123 reviews"), {});
 });
+
+test("stops at Airbnb navigation after the last policy in text and markdown", () => {
+  for (const trail of ["1. [Airbnb](https://www.airbnb.com/)", "Airbnb", "1. Airbnb"]) {
+    const cards = readPolicies("Cancellation policy\nFree cancellation before January 7\n" +
+      trail + "\n2. United States\n3. Missouri\n4. Taney County\n5. Scott\nBooking help");
+    assert.deepEqual(cards.booking, ["Free cancellation before January 7"]);
+  }
+});
+
+test("existing briefs and comparisons ignore location trails while retaining real requirements", () => {
+  const bookingRequirements = ["1. Airbnb", "2. United States", "3. Missouri", "4. Taney County", "5. Scott"];
+  const slot = { bookingRequirements, houseRules: [], amenities: [] };
+  assert.deepEqual(groupPolicies(slot).booking, []);
+  const groups = groupPolicies({ ...slot, bookingRequirements: [...bookingRequirements,
+    "Photo ID required", "Check-in after 3 PM", "Free cancellation before Friday"] });
+  assert.deepEqual(groups.booking, ["Photo ID required"]);
+  assert.deepEqual(groups.arrival, ["Check-in after 3 PM"]);
+  assert.deepEqual(groups.cancellation, ["Free cancellation before Friday"]);
+});

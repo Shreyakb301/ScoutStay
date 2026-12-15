@@ -1182,13 +1182,11 @@ export function AmenityResults({
   );
 }
 
-const COMPARE_STORAGE_KEY = "scoutstay-compare-draft-v1";
-
-function sampleSlots(status: "review" | "confirmed") {
+function sampleSlots() {
   return sampleAirbnbData.map<ListingSlot>((sample) => ({
     key: sample.key as "A" | "B",
     url: sample.url,
-    status,
+    status: "confirmed",
     name: sample.name,
     rating: sample.rating,
     reviewCount: sample.reviewCount,
@@ -1209,12 +1207,12 @@ function sampleSlots(status: "review" | "confirmed") {
     bedrooms: sample.bedrooms,
     beds: sample.beds,
     bathrooms: sample.bathrooms,
-    images: [],
+    images: sample.images,
   })) as [ListingSlot, ListingSlot];
 }
 
 function SampleResults() {
-  const [slots] = useState(() => sampleSlots("confirmed"));
+  const [slots] = useState(() => sampleSlots());
   const [places, setPlaces] = useState<PlaceRef[]>([]);
   return <AmenityResults slots={slots} visitPlaces={places} onVisitPlacesChange={setPlaces}
     onBack={() => { window.location.hash = ""; }} />;
@@ -1262,52 +1260,6 @@ function LocalComparison() {
   const [formError, setFormError] = useState<string | null>(null);
   const [showResults, setShowResults] = useState(false);
   const [visitPlaces, setVisitPlaces] = useState<PlaceRef[]>([]);
-  const [hydrated, setHydrated] = useState(false);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(COMPARE_STORAGE_KEY);
-      if (raw) {
-        const saved = JSON.parse(raw) as {
-          trip?: typeof trip;
-          slots?: ListingSlot[];
-          showResults?: boolean;
-          visitPlaces?: PlaceRef[];
-        };
-        if (saved.trip) setTrip(saved.trip);
-        if (Array.isArray(saved.slots) && saved.slots.length === 2) {
-          const restored = saved.slots.map((slot) => ({
-            ...slot,
-            images: Array.isArray(slot.images) ? slot.images : [],
-            status: slot.status === "loading" ? ("idle" as const) : slot.status,
-          })) as [ListingSlot, ListingSlot];
-          setSlots(restored);
-          if (saved.showResults && restored.every((slot) => slot.status === "confirmed")) {
-            setShowResults(true);
-          }
-        }
-        if (Array.isArray(saved.visitPlaces)) setVisitPlaces(saved.visitPlaces);
-      }
-    } catch {
-      /* Ignore malformed local draft state. */
-    } finally {
-      setHydrated(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    if (slots.some((slot) => slot.status === "loading")) return;
-    try {
-      window.localStorage.setItem(
-        COMPARE_STORAGE_KEY,
-        JSON.stringify({ trip, slots, showResults, visitPlaces })
-      );
-    } catch {
-      /* Ignore storage quota errors. */
-    }
-  }, [hydrated, trip, slots, showResults, visitPlaces]);
-
   const updateSlot = (index: 0 | 1, patch: Partial<ListingSlot>) => {
     setSlots((current) => {
       const next = [...current] as [ListingSlot, ListingSlot];
@@ -1405,20 +1357,16 @@ function LocalComparison() {
   };
 
   const returnToForm = (review: boolean) => {
+    if (!review) {
+      setSlots([initialSlot("A"), initialSlot("B")]);
+      setVisitPlaces([]);
+      setFormError(null);
+    }
     setShowResults(false);
     requestAnimationFrame(() => {
       if (review) document.getElementById("review-heading")?.scrollIntoView();
       else window.scrollTo(0, 0);
     });
-  };
-
-  const loadSampleData = () => {
-    const { checkIn, checkOut, guests, currency } = sampleAirbnbData[0].price;
-    setTrip({ checkIn, checkOut, guests: String(guests), currency });
-    setSlots(sampleSlots("review"));
-    setFormError(null);
-    setShowResults(false);
-    setVisitPlaces([]);
   };
 
   if (showResults) {
@@ -1475,7 +1423,8 @@ function LocalComparison() {
                     id={`airbnb-${slot.key}-url`}
                     type="url"
                     inputMode="url"
-                    placeholder="https://www.airbnb.com/rooms/12345678"
+                    autoComplete="off"
+                    placeholder="Paste Airbnb link"
                     value={slot.url}
                     disabled={importing}
                     aria-invalid={slot.url.length > 0 && !valid}
@@ -1551,8 +1500,8 @@ function LocalComparison() {
             {importing ? <Loader2 className="size-4 animate-spin" /> : null}
             {importing ? "Importing listings" : hasImportState ? "Import both again" : "Import both listings"}
           </Button>
-          <Button type="button" size="lg" variant="outline" onClick={loadSampleData} disabled={importing}>
-            Load sample data
+          <Button type="button" size="lg" variant="outline" onClick={() => { window.location.hash = "sample"; }} disabled={importing}>
+            View sample comparison
           </Button>
         </div>
       </section>
