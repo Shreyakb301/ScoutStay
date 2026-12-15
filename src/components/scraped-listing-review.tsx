@@ -51,8 +51,8 @@ function Metric({
   confidence: Confidence;
 }) {
   return (
-    <div className="flex flex-col gap-1 border-l-2 border-border pl-3">
-      <span className="eyebrow flex items-center gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1 border-l-2 border-border pl-3">
+      <span className="eyebrow flex flex-wrap items-center gap-1.5">
         {label}
         <ConfidenceTag confidence={confidence} />
       </span>
@@ -62,10 +62,12 @@ function Metric({
 }
 
 export function ScrapedListingReview({
+  title,
   listing,
   onConfirm,
   onCancel,
 }: {
+  title: string;
   listing: NormalizedListing;
   onConfirm: (stay: StayListing) => void;
   onCancel: () => void;
@@ -95,14 +97,13 @@ export function ScrapedListingReview({
 
   return (
     <Panel
-      title="Review imported listing"
-      aside={
-        <span className="eyebrow">{facilities.length} amenities mapped</span>
-      }
+      title={title}
+      className="@container min-w-0"
+      aside={<a href={listing.url} target="_blank" rel="noreferrer" className="text-sm underline">View listing</a>}
       bodyClassName="flex flex-col gap-5"
     >
       {listing.warnings.length > 0 && (
-        <ul className="flex flex-col gap-1 border-l-2 border-caution pl-3">
+        <ul className="flex min-w-0 flex-col gap-1 border-l-2 border-caution pl-3">
           {listing.warnings.map((warning) => (
             <li key={warning} className="text-sm text-muted-foreground">
               {warning}
@@ -112,14 +113,14 @@ export function ScrapedListingReview({
       )}
 
       {/* Editable core fields */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         <FieldRow label="Name" confidence={listing.name.confidence}>
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </FieldRow>
         <FieldRow label="Price per night (USD)" confidence={listing.pricePerNight.confidence}>
           <Input
             type="number"
-            min="0"
+            min="0" step="0.01"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             placeholder="optional"
@@ -142,7 +143,7 @@ export function ScrapedListingReview({
       </div>
 
       {/* Read-only metrics */}
-      <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-4 @md:grid-cols-3">
         <Metric label="Bedrooms" value={numeric(listing.bedrooms.value)} confidence={listing.bedrooms.confidence} />
         <Metric label="Beds" value={numeric(listing.beds.value)} confidence={listing.beds.confidence} />
         <Metric label="Bathrooms" value={numeric(listing.bathrooms.value)} confidence={listing.bathrooms.confidence} />
@@ -157,7 +158,7 @@ export function ScrapedListingReview({
 
       {/* Facilities */}
       <div className="flex flex-col gap-2 border-t border-border pt-4">
-        <span className="eyebrow flex items-center gap-1.5">
+        <span className="eyebrow flex flex-wrap items-center gap-1.5">
           Facilities <ConfidenceTag confidence={listing.facilities.confidence} />
         </span>
         {facilities.length === 0 ? (
@@ -167,7 +168,7 @@ export function ScrapedListingReview({
             {facilities.map((id) => (
               <span
                 key={id}
-                className="inline-flex items-center gap-1.5 border border-go/40 px-2 py-1 text-xs"
+                className="inline-flex items-center gap-1.5 pr-2 text-sm"
               >
                 <span className="size-1.5 bg-go" aria-hidden />
                 {facilityLabel(id)}
@@ -180,7 +181,7 @@ export function ScrapedListingReview({
       {/* Evidence preview */}
       {listing.description.value && (
         <div className="flex flex-col gap-1.5 border-t border-border pt-4">
-          <span className="eyebrow flex items-center gap-1.5">
+          <span className="eyebrow flex flex-wrap items-center gap-1.5">
             Description <ConfidenceTag confidence={listing.description.confidence} />
           </span>
           <p className="line-clamp-3 text-sm text-muted-foreground">
@@ -189,12 +190,12 @@ export function ScrapedListingReview({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
         <Button type="button" variant="outline" onClick={onCancel}>
           Discard
         </Button>
         <Button type="button" onClick={confirm}>
-          Add to comparison
+          Confirm stay
         </Button>
       </div>
     </Panel>

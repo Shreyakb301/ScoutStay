@@ -45,7 +45,7 @@ export function RiskAssessment({
   const brief = buildDecisionBrief(result, weights);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <Panel title="Risk matrix" bodyClassName="p-0">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

@@ -90,10 +90,10 @@ export function StayListingFields({
   };
 
   return (
-    <Card>
+    <Card className="@container min-w-0 overflow-visible">
       <CardHeader className="flex items-center justify-between border-b border-border pb-3">
         <CardTitle className="data text-sm uppercase tracking-[0.12em]">
-          Stay {String(index + 1).padStart(2, "0")}
+          Stay {String.fromCharCode(65 + index)}
         </CardTitle>
         {canRemove && (
           <Button
@@ -107,7 +107,7 @@ export function StayListingFields({
           </Button>
         )}
       </CardHeader>
-      <CardContent className="grid gap-4 sm:grid-cols-2">
+      <CardContent className="grid gap-4 @sm:grid-cols-2">
         <div className="grid gap-2">
           <Label htmlFor={`stay-${stay.id}-platform`}>Platform</Label>
           <Select
@@ -136,7 +136,7 @@ export function StayListingFields({
             onChange={(event) => onChange(stay.id, { name: event.target.value })}
           />
         </div>
-        <div className="grid gap-2 sm:col-span-2">
+        <div className="grid gap-2 @sm:col-span-2">
           <Label htmlFor={`stay-${stay.id}-url`}>
             Source listing link <span className="font-normal text-muted-foreground">(optional)</span>
           </Label>
@@ -167,7 +167,7 @@ export function StayListingFields({
           )}
         </div>
 
-        <div className="grid gap-2 sm:col-span-2">
+        <div className="grid gap-2 @sm:col-span-2">
           <Label htmlFor={`stay-${stay.id}-address`}>Address or area</Label>
           <AddressAutocomplete
             id={`stay-${stay.id}-address`}
@@ -217,7 +217,7 @@ export function StayListingFields({
             id={`stay-${stay.id}-price`}
             type="number"
             min="0"
-            step="1"
+            step="0.01"
             placeholder="150"
             value={stay.pricePerNight}
             onChange={(event) =>
@@ -294,7 +294,7 @@ export function StayListingFields({
           </div>
         ))}
 
-        <fieldset className="grid gap-2 sm:col-span-2">
+        <fieldset className="grid gap-2 @sm:col-span-2">
           <legend className="text-sm font-medium">Facilities and amenities</legend>
           <div className="flex flex-wrap gap-2">
             {FACILITIES.map((facility) => {
@@ -322,12 +322,12 @@ export function StayListingFields({
           </div>
         </fieldset>
 
-        <div className="grid gap-2 sm:col-span-2">
+        <div className="grid gap-2 @sm:col-span-2">
           <Label htmlFor={`stay-${stay.id}-notes`}>Notes and review evidence</Label>
           <Textarea
             id={`stay-${stay.id}-notes`}
             value={stay.notes ?? ""}
-            placeholder="Paste relevant listing details or review notes, including noise, access, or neighborhood context."
+            placeholder="Add notes…"
             onChange={(event) => onChange(stay.id, { notes: event.target.value })}
           />
         </div>

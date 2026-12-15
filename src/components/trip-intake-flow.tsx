@@ -124,12 +124,12 @@ export function TripIntakeFlow({
   const progress = Math.round(((safeIndex + 1) / total) * 100);
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+    <div className="flex w-full flex-col gap-5">
       {/* Progress */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className="eyebrow text-foreground">
-            Trip intake, question {safeIndex + 1} of {total}
+            Question {safeIndex + 1} of {total}
           </span>
           {onUseSample && (
             <Button
@@ -158,7 +158,7 @@ export function TripIntakeFlow({
       </div>
 
       {/* Card */}
-      <div className="relative overflow-hidden">
+      <div className={swipeable ? "relative overflow-hidden" : "relative z-10"}>
         <AnimatePresence mode="wait" custom={direction} initial={false}>
           <motion.div
             key={current.id}
@@ -172,7 +172,7 @@ export function TripIntakeFlow({
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.25}
             onDragEnd={swipeable ? handleDragEnd : undefined}
-            className="panel min-h-[20rem] cursor-default p-6 sm:p-8"
+            className="panel cursor-default p-5 sm:p-6"
           >
             <IntakeQuestionCard
               question={current}
@@ -208,11 +208,6 @@ export function TripIntakeFlow({
         </div>
       </div>
 
-      {!canAdvance && (
-        <p className="text-center text-sm text-muted-foreground">
-          Pick an option to continue.
-        </p>
-      )}
     </div>
   );
 }

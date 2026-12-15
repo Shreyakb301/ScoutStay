@@ -43,7 +43,7 @@ function OptionGrid<T extends string>({
             aria-pressed={selected}
             onClick={() => onSelect(option.value)}
             className={cn(
-              "flex min-h-[4.5rem] items-center gap-3 border bg-card px-4 py-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "flex min-h-12 items-center gap-3 border bg-card px-4 py-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
               selected
                 ? "border-foreground ring-1 ring-foreground"
                 : "border-border hover:border-foreground/40"
@@ -56,16 +56,7 @@ function OptionGrid<T extends string>({
               )}
               aria-hidden
             />
-            <span className="min-w-0">
-              <span className="block font-semibold leading-tight">
-                {option.label}
-              </span>
-              {option.description && (
-                <span className="block text-xs text-muted-foreground">
-                  {option.description}
-                </span>
-              )}
-            </span>
+            <span className="font-semibold leading-tight">{option.label}</span>
           </button>
         );
       })}
@@ -318,15 +309,7 @@ export function IntakeQuestionCard({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <span className="eyebrow text-signal">{question.section}</span>
-        <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          {question.title}
-        </h2>
-        {question.helper && (
-          <p className="text-sm text-muted-foreground">{question.helper}</p>
-        )}
-      </div>
+      <h2 className="text-2xl font-bold tracking-tight">{question.title}</h2>
       {renderInput()}
     </div>
   );

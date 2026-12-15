@@ -9,16 +9,12 @@ import { cn } from "@/lib/utils";
  * single operations dossier rather than a deck of dashboard cards.
  */
 
-/** A numbered, ruled section header: "SECTION 03 — AIRPORT ACCESS". */
 export function BriefingSection({
-  code,
   title,
   meta,
   children,
   className,
 }: {
-  /** Two-digit section index, e.g. "03". */
-  code: string;
   title: string;
   /** Optional right-aligned status/caption line. */
   meta?: React.ReactNode;
@@ -27,15 +23,8 @@ export function BriefingSection({
 }) {
   return (
     <section className={cn("scroll-mt-20", className)}>
-      <div className="flex items-end justify-between gap-4 border-b-2 border-foreground pb-2">
-        <div className="flex items-baseline gap-3">
-          <span className="data text-xs font-semibold text-signal">
-            {code}
-          </span>
-          <h2 className="text-lg font-bold uppercase tracking-[0.12em] sm:text-xl">
-            {title}
-          </h2>
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b-2 border-foreground pb-2">
+        <h2 className="text-2xl font-bold uppercase tracking-tight">{title}</h2>
         {meta ? <div className="eyebrow shrink-0 pb-0.5">{meta}</div> : null}
       </div>
       <div className="pt-4">{children}</div>

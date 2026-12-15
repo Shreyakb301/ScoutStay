@@ -1,8 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import dynamic from "next/dynamic";
-import { RotateCcw } from "lucide-react";
+import { AmenityResults, type ListingSlot } from "@/components/compare-form";
+import { facilityLabel } from "@/lib/facilities";
+import { nearestTransit } from "@/lib/distances";
+import { calculateNights, calculateTripCost } from "@/lib/trip-cost";
+import { guestsForGroup } from "@/lib/trip-intake";
+import type { NeighborhoodHighlights } from "@/hooks/use-transit-assessment";
+import type { LocationIntelligence, NearbyCategory } from "@/lib/types";
+import { ArrowLeft, Pencil } from "lucide-react";
 
 import { BriefingSection, StatusTag } from "@/components/briefing";
 import { Button } from "@/components/ui/button";
@@ -10,7 +16,6 @@ import { AirportIntelligence, bestAirportStay } from "@/components/airport-intel
 import { ExplainableScoreBreakdown } from "@/components/explainable-score-breakdown";
 import { ExportReportButton } from "@/components/export-report-button";
 import { EvidenceStayMatch } from "@/components/evidence-stay-match";
-import { FacilitiesComparison } from "@/components/facilities-comparison";
 import { ListingScoreCard } from "@/components/listing-score-card";
 import { NearbyIntelligence } from "@/components/nearby-intelligence";
 import { ProsConsCard } from "@/components/pros-cons-card";
@@ -32,15 +37,6 @@ import { useGeocodedStays } from "@/hooks/use-geocoded-stays";
 import { useNearbyPlaces } from "@/hooks/use-nearby-places";
 import { DEFAULT_NEARBY_RADIUS_M } from "@/lib/nearby-places";
 
-// Leaflet touches `window` at import time and adds weight; load it only
-// once the dashboard is shown, and never on the server.
-const StayMap = dynamic(
-  () => import("@/components/stay-map").then((module) => module.StayMap),
-  {
-    ssr: false,
-    loading: () => <div className="h-96 w-full animate-pulse bg-muted" />,
-  }
-);
 import {
   scoreComparison,
   TRAVELER_DEFAULT_WEIGHTS,
@@ -52,22 +48,14 @@ interface ResultsDashboardProps {
   request: ComparisonRequest;
   initialWeights?: ScoreWeights;
   onStartOver: () => void;
-}
-
-/** A stable-ish document reference for the briefing header. */
-function buildReference(request: ComparisonRequest): string {
-  const date = new Date();
-  const stamp =
-    `${date.getFullYear()}` +
-    `${String(date.getMonth() + 1).padStart(2, "0")}` +
-    `${String(date.getDate()).padStart(2, "0")}`;
-  return `SCT/${stamp}/${String(request.stays.length).padStart(2, "0")}`;
+  onEdit?: () => void;
 }
 
 export function ResultsDashboard({
   request,
   initialWeights,
   onStartOver,
+  onEdit,
 }: ResultsDashboardProps) {
   // Resolve coordinates (stored or geocoded), then pull real OpenStreetMap
   // nearby-place signals for each located stay. Scores start from the mock
@@ -79,11 +67,12 @@ export function ResultsDashboard({
     errors: nearbyErrors,
     loading: nearbyLoading,
   } = useNearbyPlaces(locations, request.travelerType, nearbyRadius);
+  const airportState = useAirportIntelligence(locations);
   const {
     airports,
     errors: airportErrors,
     loading: airportsLoading,
-  } = useAirportIntelligence(locations);
+  } = airportState;
 
   const [weights] = useState<ScoreWeights>(
     () => initialWeights ?? TRAVELER_DEFAULT_WEIGHTS[request.travelerType]
@@ -93,8 +82,6 @@ export function ResultsDashboard({
     () => scoreComparison(request, intelligence, airports, weights),
     [request, intelligence, airports, weights]
   );
-
-  const reference = useMemo(() => buildReference(request), [request]);
 
   const [profile, setProfile] = useState<UserTripProfile>(
     () => request.tripProfile ?? deriveProfileFromContext(request.tripContext)
@@ -109,181 +96,189 @@ export function ResultsDashboard({
     ? airports[bestConnected.stay.id]?.airport.iata
     : undefined;
 
-  return (
-    <div className="flex flex-col gap-10">
-      {/* ─── COVER: TRAVEL BRIEFING ─────────────────────────────── */}
-      <header className="flex flex-col gap-5 border-b-4 border-foreground pb-6">
-        <div className="flex items-center justify-end">
-          <span className="data text-xs text-muted-foreground">
-            REF {reference}
-          </span>
-        </div>
+  const [visitPlaces, setVisitPlaces] = useState(request.tripContext?.visitPlaces ?? []);
+  const tripContext = request.tripContext && { ...request.tripContext, visitPlaces };
+  const slots = useMemo(() => request.stays.map<ListingSlot>((stay, index) => {
+    const key = "ABCDE"[index] as ListingSlot["key"];
+    const { checkIn, checkOut, travelGroup } = request.tripContext ?? {};
+    const nights = calculateNights(checkIn, checkOut);
+    const estimate = checkIn && checkOut && Number(stay.pricePerNight) > 0 ? {
+      checkIn, checkOut, nights, guests: guestsForGroup(travelGroup ?? null),
+      amount: "$" + calculateTripCost(stay, nights, profile.travelerCount).total.toFixed(2),
+      currency: "USD", startingFrom: false,
+    } : null;
+    return {
+      key, label: `Stay ${key}`, status: "confirmed", name: stay.name,
+      url: /^https?:\/\//i.test(stay.url) ? stay.url : "",
+      amenities: stay.amenities?.length ? stay.amenities : (stay.facilities ?? []).map(facilityLabel),
+      images: stay.images ?? [], highlights: stay.highlights, safety: stay.safety,
+      price: stay.bookingPrice ?? estimate, nightly: stay.pricePerNight,
+      estimatedPrice: !stay.bookingPrice && !!estimate,
+      latitude: locations[stay.id]?.lat, longitude: locations[stay.id]?.lng,
+      locationLabel: stay.address || stay.city || stay.placeName,
+      bedrooms: stay.bedrooms, beds: stay.beds, bathrooms: stay.bathrooms, maxGuests: stay.maxGuests,
+      rating: stay.rating, reviewCount: stay.reviewCount,
+      houseRules: stay.houseRulesText?.split(/\n|(?<=\.)\s+/) ?? [],
+      bookingRequirements: stay.bookingRequirements ?? [],
+    };
+  }), [request, locations, profile.travelerCount]);
 
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-4xl font-bold uppercase tracking-tight sm:text-5xl">
-            Travel briefing
-          </h1>
-          <div className="flex flex-wrap items-center gap-2">
-            <SaveComparisonButton
-              request={{ ...request, tripProfile: profile }}
-              weights={weights}
-              winnerName={winner.stay.name}
-            />
-            <ShareComparisonButton
-              state={{
-                travelerType: request.travelerType,
-                stays: request.stays,
-                weights,
-                tripProfile: profile,
-                tripContext: request.tripContext,
-              }}
-            />
-            <ExportReportButton result={result} weights={weights} profile={profile} />
-            <Button variant="outline" size="sm" onClick={onStartOver}>
-              <RotateCcw className="size-4" />
-              New briefing
-            </Button>
-          </div>
-        </div>
-      </header>
+  // The brief already fetches these places for scoring. Reuse them for the comparison.
+  const byLetter = <T,>(values: Record<string, T>) => Object.fromEntries(
+    request.stays.flatMap((stay, i) => stay.id in values ? [[slots[i].key, values[stay.id]]] : [])
+  );
+  const area = {
+    airport: { ...airportState, airports: byLetter(airports), errors: byLetter(airportErrors) },
+    transit: {
+      loading: nearbyLoading, errors: byLetter(nearbyErrors),
+      assessments: byLetter(Object.fromEntries(Object.entries(intelligence).map(([id, data]) => [
+        id, nearestTransit({latitude: locations[id].lat, longitude: locations[id].lng}, data.places, data.radiusMeters),
+      ]))),
+      highlights: byLetter(Object.fromEntries(Object.entries(intelligence).map(([id, data]) => [id, neighborhood(data)]))),
+    },
+  };
 
-      {/* Import guidance — shown until the data is good enough to trust. */}
-      {!result.reliable && (
-        <div className="border-l-4 border-signal bg-card p-4">
-          <p className="eyebrow text-foreground">Briefing is low-confidence</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Paste an Airbnb link or add listing details (address, price,
-            facilities, beds, rating) to improve this briefing. Until then,
-            scores are platform estimates, not a reliable recommendation.
-          </p>
-        </div>
-      )}
-
-      {/* ─── 01 EXECUTIVE SUMMARY ───────────────────────────────── */}
-      <BriefingSection
-        code="01"
-        title="Executive summary"
-        meta={<VerdictBadge verdict={winner.verdict} />}
-      >
-        <div className="flex flex-col gap-6">
-          <AiDecisionBrief result={result} weights={weights} profile={profile} />
-          <RankingTable scoredStays={result.scoredStays} />
-          <details className="border border-border bg-card">
-            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold uppercase tracking-wide">
-              Refine trip needs and evidence rules
-            </summary>
-            <div className="border-t border-border p-4">
-              <UserTripProfileEditor profile={profile} onChange={setProfile} />
-            </div>
-          </details>
-        </div>
-      </BriefingSection>
-
-      {/* ─── 02 LOCATION ANALYSIS ───────────────────────────────── */}
-      <BriefingSection code="02" title="Location analysis">
-        <StayMap scoredStays={result.scoredStays} airports={airports} />
-      </BriefingSection>
-
-      {/* ─── 03 ITINERARY LOGISTICS ─────────────────────────────── */}
-      <BriefingSection code="03" title="Itinerary logistics">
-        <TravelTimeMatrix
-          stays={request.stays}
-          locations={locations}
-          destinations={request.tripContext?.visitPlaces ?? []}
+  const actions = (
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <ShareComparisonButton
+          state={{
+            travelerType: request.travelerType,
+            stays: request.stays,
+            weights,
+            tripProfile: profile,
+            tripContext,
+          }}
         />
-      </BriefingSection>
-
-      {/* ─── 04 TRIP COST ───────────────────────────────────────── */}
-      <BriefingSection code="04" title="Trip cost">
-        <TripCostComparison
-          stays={request.stays}
-          tripContext={request.tripContext}
-          travelers={profile.travelerCount}
-        />
-      </BriefingSection>
-
-      {/* ─── 05 EVIDENCE MATCH ──────────────────────────────────── */}
-      <BriefingSection code="05" title="Evidence match">
-        <EvidenceStayMatch scoredStays={result.scoredStays} profile={profile} />
-      </BriefingSection>
-
-      {/* ─── 06 AIRPORT ACCESS ──────────────────────────────────── */}
-      <BriefingSection
-        code="06"
-        title="Airport access"
-        meta={bestIata ? `Best: ${bestIata}` : undefined}
-      >
-        <AirportIntelligence
-          scoredStays={result.scoredStays}
-          airports={airports}
-          errors={airportErrors}
-          loading={airportsLoading}
-        />
-      </BriefingSection>
-
-      {/* ─── 07 NEIGHBORHOOD ANALYSIS ───────────────────────────── */}
-      <BriefingSection code="07" title="Neighborhood analysis">
-        <NearbyIntelligence
-          scoredStays={result.scoredStays}
-          errors={nearbyErrors}
-          loading={nearbyLoading}
-          radiusMeters={nearbyRadius}
-          onRadiusChange={setNearbyRadius}
-        />
-      </BriefingSection>
-
-      {/* ─── 08 FACILITIES COMPARISON ───────────────────────────── */}
-      <BriefingSection code="08" title="Facilities comparison">
-        <FacilitiesComparison
-          stays={result.scoredStays.map((entry) => entry.stay)}
-        />
-      </BriefingSection>
-
-      {/* ─── 09 RISK ASSESSMENT ─────────────────────────────────── */}
-      <BriefingSection code="09" title="Risk assessment">
-        <div className="flex flex-col gap-6">
-          <RiskAssessment result={result} weights={weights} />
-          <ExplainableScoreBreakdown scoredStays={result.scoredStays} />
-        </div>
-      </BriefingSection>
-
-      {/* ─── 10 RECOMMENDED STAY ────────────────────────────────── */}
-      <BriefingSection
-        code="10"
-        title="Recommended stay"
-        meta={<StatusTag status="go">Primary</StatusTag>}
-      >
-        <div className="flex flex-col gap-4">
-          <RecommendationPanel result={result} airports={airports} />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <ListingScoreCard entry={winner} />
-            <ProsConsCard entry={winner} />
-          </div>
-        </div>
-      </BriefingSection>
-
-      {/* ─── 11 ALTERNATIVE OPTIONS ─────────────────────────────── */}
-      <BriefingSection
-        code="11"
-        title="Alternative options"
-        meta={`${String(alternatives.length).padStart(2, "0")} on file`}
-      >
-        <div className="flex flex-col gap-6">
-          {alternatives.map((entry) => (
-            <div key={entry.stay.id} className="grid gap-4 lg:grid-cols-2">
-              <ListingScoreCard entry={entry} />
-              <ProsConsCard entry={entry} />
-            </div>
-          ))}
-        </div>
-      </BriefingSection>
-
-      <div className="flex justify-center border-t border-border pt-6 pb-4">
+        {onEdit && <Button variant="outline" onClick={onEdit}>
+          <Pencil /> Edit
+        </Button>}
         <Button variant="outline" onClick={onStartOver}>
-          <RotateCcw className="size-4" />
-          Start a new briefing
+          <ArrowLeft /> Go back
         </Button>
       </div>
+  );
+
+  return (
+    <div className="flex min-w-0 flex-col gap-7">
+      <AmenityResults slots={slots} actions={actions} area={area} visitPlaces={visitPlaces}
+        onVisitPlacesChange={setVisitPlaces} onBack={onStartOver} onEdit={onEdit} />
+      <details className="border-t-2 border-foreground">
+        <summary className="cursor-pointer py-4 text-lg font-bold uppercase tracking-tight">
+          Decision analysis &amp; reports
+        </summary>
+        <div className="flex flex-col gap-7">
+          <div className="flex flex-wrap justify-end gap-2">
+            <SaveComparisonButton request={{ ...request, tripContext, tripProfile: profile }}
+              weights={weights} winnerName={winner.stay.name} />
+            <ExportReportButton result={result} weights={weights} profile={profile} />
+          </div>
+          <BriefingSection
+            title="Executive summary"
+            meta={<VerdictBadge verdict={winner.verdict} />}
+          >
+            <div className="flex flex-col gap-6">
+              <AiDecisionBrief result={result} weights={weights} profile={profile} />
+              <RankingTable scoredStays={result.scoredStays} />
+              <details className="border border-border bg-card">
+                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold uppercase tracking-wide">
+                  Refine trip needs and evidence rules
+                </summary>
+                <div className="border-t border-border p-4">
+                  <UserTripProfileEditor profile={profile} onChange={setProfile} />
+                </div>
+              </details>
+            </div>
+          </BriefingSection>
+
+          <BriefingSection title="Itinerary logistics">
+            <TravelTimeMatrix
+              stays={request.stays}
+              locations={locations}
+              destinations={visitPlaces}
+            />
+          </BriefingSection>
+
+          <BriefingSection title="Trip cost">
+            <TripCostComparison
+              stays={request.stays}
+              tripContext={request.tripContext}
+              travelers={profile.travelerCount}
+            />
+          </BriefingSection>
+
+          <BriefingSection title="Evidence match">
+            <EvidenceStayMatch scoredStays={result.scoredStays} profile={profile} />
+          </BriefingSection>
+
+          <BriefingSection
+            title="Airport access"
+            meta={bestIata ? `Best: ${bestIata}` : undefined}
+          >
+            <AirportIntelligence
+              scoredStays={result.scoredStays}
+              airports={airports}
+              errors={airportErrors}
+              loading={airportsLoading}
+            />
+          </BriefingSection>
+
+          <BriefingSection title="Neighborhood analysis">
+            <NearbyIntelligence
+              scoredStays={result.scoredStays}
+              errors={nearbyErrors}
+              loading={nearbyLoading}
+              radiusMeters={nearbyRadius}
+              onRadiusChange={setNearbyRadius}
+            />
+          </BriefingSection>
+
+          <BriefingSection title="Risk assessment">
+            <div className="flex flex-col gap-6">
+              <RiskAssessment result={result} weights={weights} />
+              <ExplainableScoreBreakdown scoredStays={result.scoredStays} />
+            </div>
+          </BriefingSection>
+
+          <BriefingSection
+            title="Recommended stay"
+            meta={<StatusTag status="go">Primary</StatusTag>}
+          >
+            <div className="flex flex-col gap-4">
+              <RecommendationPanel result={result} airports={airports} />
+              <div className="grid gap-4 lg:grid-cols-2">
+                <ListingScoreCard entry={winner} />
+                <ProsConsCard entry={winner} />
+              </div>
+            </div>
+          </BriefingSection>
+
+          <BriefingSection
+            title="Alternative options"
+            meta={`${String(alternatives.length).padStart(2, "0")} on file`}
+          >
+            <div className="flex flex-col gap-6">
+              {alternatives.map((entry) => (
+                <div key={entry.stay.id} className="grid gap-4 lg:grid-cols-2">
+                  <ListingScoreCard entry={entry} />
+                  <ProsConsCard entry={entry} />
+                </div>
+              ))}
+            </div>
+          </BriefingSection>
+        </div>
+      </details>
     </div>
   );
+}
+
+function neighborhood(data: LocationIntelligence): NeighborhoodHighlights {
+  const group = (...categories: NearbyCategory[]) => {
+    const places = data.places.filter(place => categories.includes(place.category));
+    return { count: places.length, names: places.flatMap(place => place.name ? [place.name] : []).slice(0, 3) };
+  };
+  return {
+    radiusMeters: data.radiusMeters,
+    food: group("restaurant", "cafe"), grocery: group("grocery"),
+    nightlife: group("nightlife"), parksAndSights: group("park", "attraction"),
+  };
 }
