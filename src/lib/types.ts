@@ -66,6 +66,11 @@ export interface StayListing {
   facilities?: FacilityId[];
   /** Complete, provider/user-reviewed amenity labels used for comparison. */
   amenities?: string[];
+  images?: string[];
+  highlights?: import("./listing-highlights").ListingHighlights;
+  bookingPrice?: import("./booking-price").BookingPrice | null;
+  bookingRequirements?: string[];
+  safety?: string[];
 
   /* --- Evidence sources for the RAG stay-match engine (all optional) --- */
   /** Full listing description / "about this space" text. */
@@ -176,6 +181,7 @@ export interface NearbyPlace {
   id: string;
   name?: string;
   category: NearbyCategory;
+  transitMode?: "bus" | "train";
   latitude: number;
   longitude: number;
 }

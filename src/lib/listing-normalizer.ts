@@ -453,7 +453,7 @@ export function normalizeScrapedItem(
   source = "firecrawl"
 ): NormalizedListing {
   const raw = asRecord(rawItem) ?? {};
-  const warnings: string[] = [];
+  const warnings: string[] = Array.isArray(raw.extractionWarnings) ? raw.extractionWarnings.filter((v): v is string => typeof v === "string") : [];
   const location = asRecord(raw.location);
 
   const name = pickString(raw, [
@@ -539,7 +539,7 @@ export function normalizeScrapedItem(
   );
   const houseRules = extractHouseRules(raw);
   const hostInfo = extractHostInfo(raw);
-  const checkInInfo = extractCheckIn(raw);
+  const checkInInfo = toStr(raw.checkInInfo) || extractCheckIn(raw);
   const cancellationInfo = pickString(raw, [
     "cancellationPolicy",
     "cancellation",
@@ -580,6 +580,12 @@ export function normalizeScrapedItem(
 
   return {
     url,
+    safety: Array.isArray(raw.safety) ? raw.safety.filter((v): v is string => typeof v === "string") : [],
+    bookingPrice: raw.bookingPrice as NormalizedListing["bookingPrice"],
+    highlightsSource: raw.highlightsSource === "openai" ? "openai" : "listing-cards",
+    highlights: raw.highlights as NormalizedListing["highlights"],
+    locationSource: raw.locationSource === "airbnb-map" || raw.locationSource === "airbnb-structured" ? raw.locationSource : undefined,
+    airbnbMapUrl: typeof raw.airbnbMapUrl === "string" ? raw.airbnbMapUrl : undefined,
     name: autoEv("name", name, source),
     pricePerNight: autoEv("pricePerNight", price, source),
     address: autoEv("address", address, source),
@@ -683,6 +689,12 @@ export function normalizedToStayListing(
         : "",
     facilities: listing.facilities.value,
     amenities: listing.amenities.value,
+    images: listing.images?.value ?? [],
+    highlights: listing.highlights,
+    safety: listing.safety,
+    bookingPrice: listing.bookingPrice,
+    bookingRequirements: [listing.checkInInfo.value, listing.cancellationInfo.value]
+      .flatMap(value => value?.split("\n") ?? []),
   };
 
   if (listing.address.value) stay.address = listing.address.value;

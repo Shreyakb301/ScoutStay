@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
   // `.next` by default, which can leave the dev server referencing files the
   // production build replaced.
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "*.muscache.com" },
+      { protocol: "https", hostname: "muscache.com" },
+    ],
+  },
   async headers() {
     return [
       {

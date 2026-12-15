@@ -22,6 +22,12 @@ export interface FieldEvidence<T> {
  * confidence metadata so the review screen can flag low-trust values.
  */
 export interface NormalizedListing {
+  safety?: string[];
+  bookingPrice?: import("./booking-price").BookingPrice | null;
+  highlightsSource?: "openai" | "listing-cards";
+  highlights?: import("./listing-highlights").ListingHighlights;
+  locationSource?: "airbnb-map" | "airbnb-structured";
+  airbnbMapUrl?: string;
   url: string;
   name: FieldEvidence<string | null>;
   pricePerNight: FieldEvidence<number | null>;

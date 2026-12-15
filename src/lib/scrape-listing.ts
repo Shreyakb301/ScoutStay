@@ -5,6 +5,12 @@
  */
 
 import "server-only";
+import { readGuestRating, readPolicies } from "@/lib/things-to-know";
+import { extractBookingPrice, withBookingDates } from "@/lib/booking-price";
+import { extractListingHighlights } from "@/lib/extract-listing-highlights";
+import { listingEvidence, extractHighlightCards } from "@/lib/listing-highlights";
+import { extractPublicLocation, airbnbMapUrl, validCoordinates } from "@/lib/listing-location";
+import { extractListingPhotos } from "@/lib/listing-photos";
 
 import { extractFirecrawlActionListingData } from "@/lib/firecrawl-action-result";
 import type { ScrapeErrorCode } from "@/lib/scrape-types";
@@ -15,139 +21,20 @@ const FIRECRAWL_SCRAPE_URL = "https://api.firecrawl.dev/v2/scrape";
 const FIRECRAWL_PROVIDER_TIMEOUT_MS = 75_000;
 const FIRECRAWL_REQUEST_TIMEOUT_MS = 85_000;
 
-/**
- * Airbnb renders only a short amenity preview in the page body. The complete
- * list is mounted in a dialog after the "Show all … amenities" button is
- * clicked, so structured extraction must run against that expanded DOM.
- */
-const EXPAND_AIRBNB_AMENITIES_SCRIPT = `
-(() => {
-  const buttons = Array.from(document.querySelectorAll("button"));
-  const trigger = buttons.find((button) => {
-    const text = (button.textContent || "").replace(/\\s+/g, " ").trim();
-    return /show all .*amenit/i.test(text);
-  });
-  if (!trigger) return { clicked: false };
-  trigger.scrollIntoView({ block: "center", inline: "nearest" });
-  trigger.click();
-  return { clicked: true, text: trigger.textContent?.trim() || "" };
-})()
-`;
-
-const EXTRACT_AIRBNB_AMENITIES_SCRIPT = `
-(() => {
-  const trigger = Array.from(document.querySelectorAll('button')).find((button) =>
-    /show all .*amenit/i.test((button.textContent || '').replace(/\\s+/g, ' ').trim())
-  );
-  const match = trigger?.textContent?.match(/show all\\s+(\\d+)\\s+amenit/i);
-  const expectedCount = match ? Number(match[1]) : null;
-  const rental = Array.from(document.querySelectorAll('script[type="application/ld+json"]'))
-    .flatMap((script) => {
-      try {
-        const parsed = JSON.parse(script.textContent || 'null');
-        return Array.isArray(parsed) ? parsed : [parsed];
-      } catch {
-        return [];
-      }
-    })
-    .find((item) => item && item['@type'] === 'VacationRental');
-  const location = {
-    latitude: typeof rental?.latitude === 'number' ? rental.latitude : null,
-    longitude: typeof rental?.longitude === 'number' ? rental.longitude : null,
-    locationLabel:
-      typeof rental?.address?.addressLocality === 'string'
-        ? rental.address.addressLocality
-        : null,
-  };
-  const pageText = document.body?.innerText || '';
-  const firstCount = (pattern) => {
-    const match = pageText.match(pattern);
-    if (!match) return null;
-    const value = Number(match[1]);
-    return Number.isFinite(value) ? value : null;
-  };
-  const propertyDetails = {
-    maxGuests: firstCount(/\b(\d+(?:\.\d+)?)\s+guests?\b/i),
-    bedrooms: firstCount(/\b(\d+(?:\.\d+)?)\s+bedrooms?\b/i),
-    beds: firstCount(/\b(\d+(?:\.\d+)?)\s+beds?\b/i),
-    bathrooms: firstCount(/\b(\d+(?:\.\d+)?)\s+(?:baths?|bathrooms?)\b/i),
-  };
-  // Dated Airbnb URLs can render a calendar/pricing element with
-  // role="dialog" before the amenity modal. Select the dialog by its visible
-  // heading instead of assuming the first dialog belongs to amenities.
-  const dialog = Array.from(document.querySelectorAll('[role="dialog"]')).find(
-    (candidate) => /what this place offers/i.test(candidate.textContent || '')
-  );
-  if (!dialog) return { amenities: [], expectedCount, ...location, ...propertyDetails };
-  const rows = Array.from(dialog.querySelectorAll('ul > li')).filter((row) => {
-    const list = row.closest('ul');
-    return list?.getAttribute('aria-label') !== 'Not included';
-  });
-  const amenities = Array.from(new Set(
-    rows
-      .map((row) => (row.innerText || '').split('\\n')[0]?.trim() || '')
-      .filter(Boolean)
-  ));
-
-  return {
-    amenities,
-    expectedCount,
-    ...location,
-    ...propertyDetails,
-  };
-})()
-`;
-
-const CLOSE_AIRBNB_AMENITIES_SCRIPT = `
-(() => {
-  const dialog = Array.from(document.querySelectorAll('[role="dialog"]')).find(
-    (candidate) => /what this place offers/i.test(candidate.textContent || '')
-  );
-  const close = dialog?.querySelector('button[aria-label*="close" i]');
-  if (!(close instanceof HTMLElement)) return { closed: false };
-  close.click();
-  return { closed: true };
-})()
-`;
-
-/** Read the public summaries in Airbnb's “Things to know” cards. */
-const EXTRACT_AIRBNB_RULES_SCRIPT = `
-(() => {
-  const cleanLines = (text) => Array.from(new Set(
-    (text || '')
-      .split('\\n')
-      .map((line) => line.replace(/\\s+/g, ' ').trim())
-      .filter(Boolean)
-      .filter((line) => !/^(show more|things to know|house rules|cancellation policy)$/i.test(line))
-  ));
-  const findCardLines = (headingText) => {
-    const heading = Array.from(document.querySelectorAll('h2,h3,h4')).find(
-      (node) => node.textContent?.trim().toLowerCase() === headingText.toLowerCase()
-    );
-    if (!heading) return [];
-    let candidate = heading.parentElement;
-    let best = cleanLines(candidate?.innerText || '');
-    for (let level = 0; candidate?.parentElement && level < 4; level += 1) {
-      candidate = candidate.parentElement;
-      const lines = cleanLines(candidate.innerText || '');
-      const length = lines.join(' ').length;
-      if (lines.length > best.length && length < 900) best = lines;
-    }
-    return best.filter((line) => line.toLowerCase() !== headingText.toLowerCase());
-  };
-
-  return {
-    houseRules: findCardLines('House rules'),
-    cancellationInfo: findCardLines('Cancellation policy').join(' · ') || null,
-  };
-})()
-`;
+import {
+  EXPAND_AIRBNB_AMENITIES_SCRIPT,
+  EXTRACT_AIRBNB_AMENITIES_SCRIPT,
+  CLOSE_AIRBNB_AMENITIES_SCRIPT,
+  EXTRACT_AIRBNB_RULES_SCRIPT,
+  EXTRACT_AIRBNB_PRICE_SCRIPT,
+} from "@/lib/airbnb-browser-scripts";
 
 export type ScrapeProvider = "firecrawl";
 
 export interface ListingScrape {
   item: unknown;
   provider: ScrapeProvider;
+  url: string;
 }
 
 export class ScrapeError extends Error {
@@ -169,12 +56,13 @@ export interface ScrapeOptions {
   checkIn?: string;
   checkOut?: string;
   adults?: number;
+  currency?: string;
 }
 
 /** Apply dates and guests because Airbnb uses them to surface a nightly rate. */
 function withStayParams(rawUrl: string, opts: ScrapeOptions = {}): string {
   try {
-    const url = new URL(rawUrl);
+    const url = new URL(withBookingDates(rawUrl, opts));
     if (!url.searchParams.has("check_in"))
       url.searchParams.set("check_in", opts.checkIn || isoDate(45));
     if (!url.searchParams.has("check_out"))
@@ -236,10 +124,9 @@ async function scrapeWithFirecrawl(
       },
       body: JSON.stringify({
         url: withStayParams(url, opts),
-        // The comparison milestone needs the title and amenity rows only. A
-        // model-generated JSON format adds substantial latency and can
-        // paraphrase or omit rows, so use the browser action return instead.
-        formats: ["markdown"],
+        // Amenity rows come from the expanded dialog. Public page metadata
+        // supplies map coordinates; listing prose is categorized separately.
+        formats: ["markdown", "rawHtml"],
         onlyMainContent: false,
         waitFor: 2_000,
         actions: [
@@ -261,6 +148,7 @@ async function scrapeWithFirecrawl(
             type: "executeJavascript",
             script: EXTRACT_AIRBNB_RULES_SCRIPT,
           },
+          { type: "executeJavascript", script: EXTRACT_AIRBNB_PRICE_SCRIPT },
         ],
         timeout: FIRECRAWL_PROVIDER_TIMEOUT_MS,
         location: { country: "US", languages: ["en-US"] },
@@ -307,26 +195,52 @@ async function scrapeWithFirecrawl(
     ? extractFirecrawlActionListingData(data)
     : null;
   const metadata = data && isRecord(data.metadata) ? data.metadata : null;
+  const rawHtml = typeof data?.rawHtml === "string" ? data.rawHtml : "";
+  const markdown = typeof data?.markdown === "string" ? data.markdown : "";
+  const publicLocation = extractPublicLocation(rawHtml);
+  const enrichment = await extractListingHighlights(listingEvidence(markdown));
+  const fallbackHighlights = extractHighlightCards(rawHtml, markdown);
+  const highlights = enrichment.warning ? fallbackHighlights : enrichment.highlights;
+  const images = extractListingPhotos(rawHtml, markdown, actionAmenities?.photos);
+  const hasActionLocation = validCoordinates(actionAmenities?.latitude, actionAmenities?.longitude);
+  const policyText = markdown.split(/^#{1,4}\s+Things to know\s*$/im)[1]?.split(/^##\s/m)[0] || "";
+  const cards = readPolicies(actionAmenities?.policies ?? "");
+  const fallback = readPolicies(policyText);
+  const policies = {
+    rules: cards.rules.length ? cards.rules : fallback.rules,
+    property: cards.property.length ? cards.property : fallback.property,
+    booking: [...new Set([...cards.booking, ...fallback.booking])],
+  };
   const item = {
+    ...readGuestRating(rawHtml, (actionAmenities?.summary || "") + "\n" + markdown),
+    safety: policies.property,
+    checkInInfo: policies.booking.filter(line => !/cancel|refund/i.test(line)).join("\n"),
+    bookingPrice: data ? extractBookingPrice(data, withStayParams(url, opts)) : null,
+    highlights,
+    highlightsSource: enrichment.warning ? "listing-cards" : "openai",
+    extractionWarnings: enrichment.warning ? [enrichment.warning] : [],
+    airbnbMapUrl: airbnbMapUrl(url),
+    locationSource: publicLocation?.source ?? (hasActionLocation ? "airbnb-structured" : undefined),
     title:
       (typeof metadata?.title === "string" && metadata.title.trim()) ||
       "Airbnb listing",
     amenities: actionAmenities?.amenities ?? [],
     amenitiesExpectedCount: actionAmenities?.expectedCount ?? null,
-    latitude: actionAmenities?.latitude ?? null,
-    longitude: actionAmenities?.longitude ?? null,
-    city: actionAmenities?.locationLabel ?? null,
-    houseRules: actionAmenities?.houseRules ?? [],
-    cancellationPolicy: actionAmenities?.cancellationInfo ?? null,
+    latitude: publicLocation?.latitude ?? (hasActionLocation ? actionAmenities?.latitude : null),
+    longitude: publicLocation?.longitude ?? (hasActionLocation ? actionAmenities?.longitude : null),
+    city: publicLocation?.label ?? actionAmenities?.locationLabel ?? null,
+    houseRules: policies.rules.length ? policies.rules : actionAmenities?.houseRules ?? [],
+    cancellationPolicy: policies.booking.filter(line => /cancel|refund/i.test(line)).join("\n") || actionAmenities?.cancellationInfo || null,
     maxGuests: actionAmenities?.maxGuests ?? null,
     bedrooms: actionAmenities?.bedrooms ?? null,
     beds: actionAmenities?.beds ?? null,
     bathrooms: actionAmenities?.bathrooms ?? null,
+    images,
   };
   if (!hasUsableListingData(item) || item.amenities.length === 0) {
     throw new ScrapeError(
       "no_data",
-      "Firecrawl did not return usable listing data."
+      "The listing’s amenity list could not be read. Airbnb may not have loaded it or the listing may be unavailable. Retry, or paste the amenities for manual review."
     );
   }
   return item;
@@ -346,5 +260,6 @@ export async function scrapeAirbnbListing(
   return {
     item: await scrapeWithFirecrawl(url, opts),
     provider: "firecrawl",
+    url: withStayParams(url, opts),
   };
 }

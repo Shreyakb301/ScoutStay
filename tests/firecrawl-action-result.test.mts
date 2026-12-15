@@ -23,6 +23,9 @@ test("reads amenities and approximate location from Firecrawl action returns", (
             bedrooms: 2,
             beds: 3,
             bathrooms: 2,
+            photos: [
+              "https://a0.muscache.com/im/pictures/miso/Hosting-1/original/abc.jpeg?im_w=1200",
+            ],
           },
         },
       ],
@@ -41,6 +44,9 @@ test("reads amenities and approximate location from Firecrawl action returns", (
     bedrooms: 2,
     beds: 3,
     bathrooms: 2,
+    photos: [
+      "https://a0.muscache.com/im/pictures/miso/Hosting-1/original/abc.jpeg?im_w=1200",
+    ],
   });
 });
 
@@ -72,6 +78,7 @@ test("handles missing or stringified action data safely", () => {
       bedrooms: null,
       beds: null,
       bathrooms: null,
+      photos: [],
     }
   );
 });

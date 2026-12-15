@@ -1,3 +1,4 @@
+import { stayNights } from "@/lib/booking-price";
 import { normalizeScrapedItem, isValidAirbnbUrl } from "@/lib/listing-normalizer";
 import { scrapeAirbnbListing, ScrapeError } from "@/lib/scrape-listing";
 import type { ScrapeErrorCode, ScrapeResult } from "@/lib/scrape-types";
@@ -42,6 +43,12 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  const checkIn = isoDateString(body.checkIn);
+  const checkOut = isoDateString(body.checkOut);
+  if ((body.checkIn !== undefined || body.checkOut !== undefined) && (!checkIn || !checkOut || !stayNights(checkIn, checkOut))) {
+    return fail("invalid_url", "Choose valid check-in and checkout dates, with checkout after check-in.", 400);
+  }
+  const currency = typeof body.currency === "string" && ["USD", "EUR", "GBP", "CAD", "AUD", "INR"].includes(body.currency) ? body.currency : "USD";
   const adults =
     typeof body.adults === "number" && body.adults > 0
       ? Math.min(16, Math.round(body.adults))
@@ -49,11 +56,12 @@ export async function POST(request: Request): Promise<Response> {
 
   try {
     const scrape = await scrapeAirbnbListing(url, {
-      checkIn: isoDateString(body.checkIn),
-      checkOut: isoDateString(body.checkOut),
+      checkIn,
+      checkOut,
       adults,
+      currency,
     });
-    const listing = normalizeScrapedItem(scrape.item, url, scrape.provider);
+    const listing = normalizeScrapedItem(scrape.item, scrape.url, scrape.provider);
     return Response.json({ ok: true, listing } satisfies ScrapeResult);
   } catch (error) {
     if (error instanceof ScrapeError) {

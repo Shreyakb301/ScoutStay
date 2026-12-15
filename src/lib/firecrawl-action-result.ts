@@ -10,6 +10,9 @@ export interface FirecrawlActionListingData {
   bedrooms: number | null;
   beds: number | null;
   bathrooms: number | null;
+  photos: string[];
+  policies?: string;
+  summary?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -36,6 +39,8 @@ export function extractFirecrawlActionListingData(
   let bedrooms: number | null = null;
   let beds: number | null = null;
   let bathrooms: number | null = null;
+  let photos: string[] = [];
+  const details: Pick<FirecrawlActionListingData, "policies" | "summary"> = {};
 
   for (const rawEntry of returns) {
     const entry = isRecord(rawEntry) ? rawEntry : null;
@@ -81,6 +86,14 @@ export function extractFirecrawlActionListingData(
     if (typeof result.bedrooms === "number") bedrooms = result.bedrooms;
     if (typeof result.beds === "number") beds = result.beds;
     if (typeof result.bathrooms === "number") bathrooms = result.bathrooms;
+    if (typeof result.policies === "string") details.policies = result.policies;
+    if (typeof result.summary === "string") details.summary = result.summary;
+    if (Array.isArray(result.photos)) {
+      photos = result.photos.filter(
+        (photo): photo is string =>
+          typeof photo === "string" && photo.trim().length > 0
+      );
+    }
   }
 
   return {
@@ -95,5 +108,7 @@ export function extractFirecrawlActionListingData(
     bedrooms,
     beds,
     bathrooms,
+    ...details,
+    photos,
   };
 }
