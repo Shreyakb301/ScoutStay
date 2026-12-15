@@ -5,7 +5,7 @@ import { Pencil, Plus, Sparkles } from "lucide-react";
 
 import { AmenityReviewCard, type ListingSlot } from "@/components/compare-form";
 import { normalizeAmenityList } from "@/lib/amenity-comparison";
-import { isValidAirbnbUrl, mapAmenitiesToFacilities, normalizedToStayListing } from "@/lib/listing-normalizer";
+import { isValidAirbnbUrl, normalizedToStayListing } from "@/lib/listing-normalizer";
 import { facilityLabel } from "@/lib/facilities";
 import { stayNights, withBookingDates } from "@/lib/booking-price";
 import { Input } from "@/components/ui/input";
@@ -49,17 +49,24 @@ function createEmptyStay(id: string = crypto.randomUUID()): StayListing {
   };
 }
 
+function prepareReview(stay: StayListing): StayListing {
+  if (!stay.amenities && !stay.facilities?.length) return stay;
+  const items = stay.amenities ?? (stay.facilities ?? []).map(facilityLabel);
+  return { ...stay, amenities: normalizeAmenityList(items) };
+}
+
 /** Full trip-decision workflow, separate from the focused amenity comparison. */
 export function DecisionWorkspace() {
   const [phase, setPhase] = useState<"intake" | "stays">("intake");
   const [tripContext, setTripContext] = useState<TripContext | null>(null);
   const [stays, setStays] = useState<StayListing[]>([]);
-  const [reviewing, setReviewing] = useState<string[]>([]);
   const invalidDates = !!(tripContext?.checkIn || tripContext?.checkOut) &&
     !stayNights(tripContext?.checkIn ?? "", tripContext?.checkOut ?? "");
   const [jobs, setJobs] = useState<Record<string, ImportJob>>({});
   const requests = useRef(new Map<string, AbortController>());
-  const pending = Object.keys(jobs).length > 0 || reviewing.length > 0;
+  const pending = Object.values(jobs).some(job => !job.listing);
+  const canGenerate = !invalidDates && !pending && stays.length >= MIN_STAYS &&
+    stays.every(stay => stay.name.trim());
   const loading = Object.values(jobs).some(job => !job.error && !job.listing);
   const full = stays.length >= MAX_STAYS;
 
@@ -99,7 +106,6 @@ export function DecisionWorkspace() {
 
   const removeStay = (id: string) => {
     clearJob(id);
-    setReviewing(current => current.filter(key => key !== id));
     setStays(current => current.filter(stay => stay.id !== id));
   };
 
@@ -136,8 +142,7 @@ export function DecisionWorkspace() {
     requests.current.delete(id);
     if (job.listing) {
       const imported = normalizedToStayListing(job.listing, id);
-      updateStay(id, { ...imported, amenities: normalizeAmenityList(imported.amenities ?? []) });
-      setReviewing(current => [...current, id]);
+      updateStay(id, prepareReview(imported));
     }
     setJobs(current => ({ ...current, [id]: job }));
   };
@@ -146,7 +151,7 @@ export function DecisionWorkspace() {
     request: ComparisonRequest,
     weights: ScoreWeights
   ) => {
-    setStays(request.stays);
+    setStays(request.stays.map(prepareReview));
     setTripContext(request.tripContext ?? null);
     setLoadedWeights(weights);
     setSubmitted(request);
@@ -161,7 +166,7 @@ export function DecisionWorkspace() {
       .then((shared) => {
         if (active && shared) {
           const request = toComparisonRequest(shared);
-          setStays(request.stays);
+          setStays(request.stays.map(prepareReview));
           setTripContext(request.tripContext ?? null);
           setLoadedWeights(shared.weights);
           setSubmitted(request);
@@ -188,7 +193,7 @@ export function DecisionWorkspace() {
       id: crypto.randomUUID(),
     }));
     setTripContext(context);
-    setStays(sampleStays);
+    setStays(sampleStays.map(prepareReview));
     setLoadedWeights(deriveWeightsFromContext(context));
     setSubmitted({
       travelerType: tripGroupToTravelerType(context.travelGroup),
@@ -200,11 +205,11 @@ export function DecisionWorkspace() {
 
   const generateBriefing = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!tripContext || invalidDates || pending || stays.length < MIN_STAYS) return;
+    if (!tripContext || !canGenerate) return;
     setLoadedWeights(deriveWeightsFromContext(tripContext));
     setSubmitted({
       travelerType: tripGroupToTravelerType(tripContext.travelGroup),
-      stays,
+      stays: stays.map(stay => ({ ...stay, name: stay.name.trim() })),
       tripContext,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -217,7 +222,6 @@ export function DecisionWorkspace() {
         initialWeights={loadedWeights ?? undefined}
         onEdit={tripContext ? () => {
           setSubmitted(null);
-          setReviewing(stays.filter(stay => stay.amenities || stay.facilities?.length).map(stay => stay.id));
           setPhase("stays");
           window.scrollTo(0, 0);
         } : undefined}
@@ -287,8 +291,7 @@ export function DecisionWorkspace() {
             {!stays.length && (
               <Button type="button" variant="outline" onClick={() => {
                 const samples = SAMPLE_STAYS.map(stay => ({ ...stay, id: crypto.randomUUID() }));
-                setStays(samples);
-                setReviewing(samples.map(stay => stay.id));
+                setStays(samples.map(prepareReview));
               }}>
                 <Sparkles /> Load sample data
               </Button>
@@ -326,37 +329,17 @@ export function DecisionWorkspace() {
                   onManual={() => clearJob(stay.id)}
                 />
               );
-              const review = reviewing.includes(stay.id);
-              if (review || stay.amenities) return (
+              if (stay.amenities !== undefined) return (
                 <AmenityReviewCard
                   key={stay.id}
                   slot={{
                     key, label, name: stay.name, url: stay.url, listing: job?.listing,
-                    status: review ? "review" : "confirmed",
-                    amenities: stay.amenities ?? (stay.facilities ?? []).map(facilityLabel),
-                    images: stay.images ?? [], safety: stay.safety, highlights: stay.highlights,
-                    latitude: stay.latitude, longitude: stay.longitude, locationLabel: stay.address || stay.city,
-                    bookingRequirements: stay.bookingRequirements ?? [], houseRules: stay.houseRulesText?.split("\n") ?? [],
+                    status: "review",
+                    amenities: stay.amenities,
+                    images: [], bookingRequirements: [], houseRules: [],
                   }}
                   onRemove={() => removeStay(stay.id)}
-                  onChange={patch => {
-                    if (patch.status === "review") setReviewing(current => [...current, stay.id]);
-                    const { name, amenities, images, safety, highlights, latitude, longitude, locationLabel } = patch;
-                    updateStay(stay.id, {
-                      ...(name !== undefined && { name }),
-                      ...(amenities && { amenities, facilities: mapAmenitiesToFacilities(amenities), amenitiesText: amenities.join(", ") }),
-                      ...(images && { images }), ...(safety && { safety }), ...(highlights && { highlights }),
-                      ...(locationLabel && { latitude, longitude, address: locationLabel, placeName: locationLabel }),
-                    });
-                  }}
-                  onConfirm={() => {
-                    updateStay(stay.id, {
-                      name: stay.name.trim(),
-                      amenities: stay.amenities ?? (stay.facilities ?? []).map(facilityLabel),
-                    });
-                    setReviewing(current => current.filter(id => id !== stay.id));
-                    clearJob(stay.id);
-                  }}
+                  onChange={({ name }) => updateStay(stay.id, { name })}
                 >
                   <div className="grid gap-2 border-t border-border pt-4">
                     <Label htmlFor={`nightly-${stay.id}`}>Price per night (USD)</Label>
@@ -382,7 +365,7 @@ export function DecisionWorkspace() {
       )}
 
       <section className="flex flex-col gap-3 border-t-2 border-foreground pt-6">
-        <Button type="submit" size="lg" disabled={invalidDates || pending || stays.length < MIN_STAYS}>
+        <Button type="submit" size="lg" disabled={!canGenerate}>
           Generate decision brief
         </Button>
         {stays.length < MIN_STAYS && <p className="text-center text-sm text-muted-foreground">Add at least two stays.</p>}

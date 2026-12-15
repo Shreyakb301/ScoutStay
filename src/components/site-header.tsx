@@ -11,11 +11,8 @@ export function SiteHeader() {
           <span className="data flex h-7 items-center border-2 border-foreground px-1.5 text-sm font-bold tracking-wider">
             SCT
           </span>
-          <span className="flex flex-col leading-none">
-            <span className="text-sm font-bold uppercase tracking-[0.14em]">
-              ScoutStay
-            </span>
-            <span className="eyebrow text-[0.6rem]">Stay decision support</span>
+          <span className="text-sm font-bold uppercase leading-none tracking-[0.14em]">
+            ScoutStay
           </span>
         </Link>
 

@@ -74,7 +74,14 @@ export const EXTRACT_AIRBNB_AMENITIES_SCRIPT = String.raw`
   if (!dialog) return { amenities: [], expectedCount, ...location, ...propertyDetails };
   const rows = Array.from(dialog.querySelectorAll('ul > li')).filter((row) => {
     const list = row.closest('ul');
-    return list?.getAttribute('aria-label') !== 'Not included';
+    const excluded = /\b(?:not included|not available|unavailable|not provided)\b/i;
+    const labelledBy = list?.getAttribute('aria-labelledby') || '';
+    const heading = labelledBy.split(/\s+/).map(id => document.getElementById?.(id)?.textContent).join(' ');
+    if ([list?.getAttribute('aria-label'), heading, list?.previousElementSibling?.textContent,
+         row.getAttribute?.('aria-label'), row.innerText].some(text => excluded.test(text || ''))) return false;
+    if (row.querySelector?.('s, del, [style*="line-through"]')) return false;
+    const label = row.querySelector?.('span, div') || row;
+    return ![row, label].some(node => globalThis.getComputedStyle?.(node).textDecorationLine?.includes('line-through'));
   });
   const amenities = Array.from(new Set(
     rows

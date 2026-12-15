@@ -82,12 +82,12 @@ function fitAllPoints(map: L.Map, positions: [number, number][]) {
   map.stop();
   map.invalidateSize({ pan: false });
   if (positions.length === 1) {
-    map.setView(positions[0], 13);
+    map.setView(positions[0], 13, { animate: false });
   } else if (positions.length > 1) {
     map.fitBounds(L.latLngBounds(positions), {
       paddingTopLeft: [72, 72],
       paddingBottomRight: [72, 72],
-      maxZoom: 12,
+      maxZoom: 12, animate: false,
     });
   }
 }

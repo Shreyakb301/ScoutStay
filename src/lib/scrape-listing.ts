@@ -240,7 +240,7 @@ async function scrapeWithFirecrawl(
   if (!hasUsableListingData(item) || item.amenities.length === 0) {
     throw new ScrapeError(
       "no_data",
-      "The listing’s amenity list could not be read. Airbnb may not have loaded it or the listing may be unavailable. Retry, or paste the amenities for manual review."
+      "The listing’s amenity list could not be read. Airbnb may not have loaded it or the listing may be unavailable. Try importing the listing again."
     );
   }
   return item;

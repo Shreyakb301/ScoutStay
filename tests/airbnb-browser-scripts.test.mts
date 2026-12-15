@@ -55,6 +55,10 @@ for (const heading of ["What this place offers", "What this hotel offers"]) {
     const rows = [
       { innerText: "Wifi", closest: () => ({ getAttribute: () => "Internet and office" }) },
       { innerText: "Toiletries\nShampoo, conditioner, shower gel", closest: () => ({ getAttribute: () => "Room amenities" }) },
+      { innerText: "Pool", closest: () => ({ getAttribute: () => "Not available " }) },
+      { innerText: "Dryer", closest: () => ({ getAttribute: () => null, previousElementSibling: { textContent: "NOT INCLUDED" } }) },
+      { innerText: "Washer", closest: () => null, querySelector: (selector: string) => selector.includes("del") ? {} : null },
+      { innerText: "Oven", closest: () => null, getAttribute: () => "Unavailable: Oven" },
       { innerText: "Kitchen", closest: () => ({ getAttribute: () => "Not included" }) },
     ];
     const dialog = {

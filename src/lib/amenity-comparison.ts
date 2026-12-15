@@ -40,7 +40,8 @@ export function normalizeAmenityLabel(value: string): string {
     .replace(/^[\s\u2022\-*]+/, "")
     .replace(/\s+/g, " ")
     .trim();
-  if (!cleaned) return "";
+  // Reject negative labels before aliasing, especially "No Wi-Fi".
+  if (!cleaned || /^(?:no\s+(?!steps?\b|stairs?\b|fees?\b)|without\s+)|\b(?:unavailable|not (?:available|included|provided|offered|allowed|present))\b/i.test(cleaned)) return "";
   // Airbnb often qualifies Wi-Fi with a measured speed. The speed is useful
   // copy, but it should not make Wi-Fi look like a different amenity.
   if (/\b(?:wi[\s-]?fi|wireless internet)\b/i.test(cleaned)) return "Wi-Fi";

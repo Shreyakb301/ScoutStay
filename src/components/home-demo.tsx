@@ -17,10 +17,7 @@ function StayCard({ number, name }: { number: string; name: string }) {
       <span className="data flex size-7 shrink-0 items-center justify-center bg-foreground text-xs font-bold text-background">
         {number}
       </span>
-      <span className="min-w-0">
-        <span className="eyebrow block">Shortlisted stay</span>
-        <span className="block truncate text-sm font-semibold">{name}</span>
-      </span>
+      <span className="truncate text-sm font-semibold">{name}</span>
       <Check className="ml-auto size-4 shrink-0 text-go" />
     </div>
   );
@@ -44,25 +41,12 @@ export function HomeDemo() {
       className="scroll-mt-20 py-14"
       aria-labelledby="workflow-heading"
     >
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-foreground pb-3">
-        <div>
-          <span className="eyebrow text-signal">Example workflow</span>
-          <h2
-            id="workflow-heading"
-            className="mt-2 text-3xl font-bold uppercase tracking-tight md:text-4xl"
-          >
-            How ScoutStay works
-          </h2>
-        </div>
-        <span className="data text-xs text-muted-foreground">
-          Shortlist → clarity
-        </span>
-      </div>
-
-      <p className="mt-4 max-w-2xl text-muted-foreground">
-        Bring the stays you are considering. ScoutStay organizes what each one
-        offers and turns a messy shortlist into a clear side-by-side decision.
-      </p>
+      <h2
+        id="workflow-heading"
+        className="border-b-2 border-foreground pb-3 text-3xl font-bold uppercase tracking-tight md:text-4xl"
+      >
+        How ScoutStay works
+      </h2>
 
       <div className="mt-6 grid gap-px border border-border bg-border lg:grid-cols-3">
         <article className="flex flex-col bg-card p-5 sm:p-6">
@@ -94,9 +78,6 @@ export function HomeDemo() {
             </div>
             <ClipboardCheck className="size-5 text-muted-foreground" />
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Amenities are organized so you can quickly verify what matters.
-          </p>
           <div className="mt-5 border border-border bg-background p-4">
             <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
               <span className="eyebrow">Found in both</span>
@@ -125,9 +106,6 @@ export function HomeDemo() {
             </div>
             <GitCompareArrows className="size-5 text-muted-foreground" />
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Shared essentials and unique extras appear side by side.
-          </p>
           <div className="mt-5 overflow-hidden border border-border bg-background">
             <table className="w-full text-sm">
               <thead>
@@ -154,10 +132,7 @@ export function HomeDemo() {
         </article>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 border-x border-b border-border bg-card p-5 sm:p-6">
-        <p className="max-w-xl text-sm text-muted-foreground">
-          No hidden score—just the evidence you need to choose confidently.
-        </p>
+      <div className="flex justify-end border-x border-b border-border bg-card p-5 sm:p-6">
         <Button nativeButton={false} size="lg" render={<Link href="/compare" />}>
           Compare my stays <ArrowRight />
         </Button>

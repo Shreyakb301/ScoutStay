@@ -22,7 +22,6 @@ import {
   MapPin,
   Pencil,
   Plane,
-  Plus,
   ArrowLeft,
   ScrollText,
   ShoppingBasket,
@@ -45,7 +44,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   amenityKey,
-  normalizeAmenityLabel,
   normalizeAmenityList,
 } from "@/lib/amenity-comparison";
 import {
@@ -61,9 +59,8 @@ import type { LngLat } from "@/lib/geocode";
 import type { AirportIntelligence } from "@/lib/airport-intelligence";
 import { isValidAirbnbUrl } from "@/lib/listing-normalizer";
 import sampleAirbnbData from "@/lib/sample-airbnb-data.json";
-import { emptyHighlights, type ListingHighlights } from "@/lib/listing-highlights";
+import type { ListingHighlights } from "@/lib/listing-highlights";
 import { airbnbMapUrl } from "@/lib/listing-location";
-import { sanitizeListingPhotoUrl } from "@/lib/listing-photos";
 import type { Confidence, NormalizedListing, ScrapeResult } from "@/lib/scrape-types";
 import type { PlaceRef } from "@/lib/trip-intake";
 import { cn } from "@/lib/utils";
@@ -394,39 +391,19 @@ export function AmenityReviewCard({
   children,
   slot,
   onChange,
-  onConfirm,
   onRetry,
-  onManual,
 }: {
   slot: ListingSlot;
-  onChange: (patch: Partial<ListingSlot>) => void;
-  onConfirm: () => void;
+  onChange: (patch: Pick<ListingSlot, "name">) => void;
   onRemove?: () => void;
   children?: React.ReactNode;
   onRetry?: () => void;
-  onManual?: () => void;
 }) {
   const label = slot.label ?? `Airbnb ${slot.key}`;
-  const [newAmenity, setNewAmenity] = useState("");
-  const [newPhotoUrl, setNewPhotoUrl] = useState("");
   const amenityWarnings =
     slot.listing?.warnings.filter((warning) =>
       /amenit|firecrawl|entered manually|highlights|coordinates/i.test(warning)
     ) ?? [];
-
-  const addAmenity = () => {
-    const label = normalizeAmenityLabel(newAmenity);
-    if (!label) return;
-    onChange({ amenities: normalizeAmenityList([...slot.amenities, label]) });
-    setNewAmenity("");
-  };
-
-  const addPhoto = () => {
-    const clean = sanitizeListingPhotoUrl(newPhotoUrl);
-    if (!clean || slot.images.includes(clean)) return;
-    onChange({ images: [...slot.images, clean].slice(0, 8) });
-    setNewPhotoUrl("");
-  };
 
   if (slot.status === "loading") {
     return (
@@ -453,50 +430,17 @@ export function AmenityReviewCard({
             Airbnb {slot.key} could not be imported
           </p>
           <p className="mt-2 text-sm text-muted-foreground">{slot.error}</p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            You can retry Firecrawl or enter the amenity list manually.
-          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={onRetry}>
             Retry Firecrawl
           </Button>
-          <Button type="button" onClick={onManual}>
-            Review manually
-          </Button>
         </div>
       </Panel>
     );
   }
 
-  if (slot.status === "confirmed") {
-    return (
-      <Panel bodyClassName="flex min-h-44 flex-col justify-between gap-4 p-5">
-        <div>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="eyebrow">{label} confirmed</p>
-              <h3 className="mt-1 text-lg font-semibold">{slot.name}</h3>
-            </div>
-            <span className="inline-flex items-center gap-1 text-xs text-go">
-              <Check className="size-3.5" /> Reviewed
-            </span>
-          </div>
-          <p className="mt-3 data text-sm">
-            {slot.amenities.length} {slot.amenities.length === 1 ? "amenity" : "amenities"}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => onChange({ status: "review" })}>
-            <Pencil className="size-4" /> Edit amenities
-          </Button>
-          {onRemove && <Button type="button" variant="ghost" onClick={onRemove}>Remove</Button>}
-        </div>
-      </Panel>
-    );
-  }
-
-  if (slot.status !== "review") return null;
+  if (slot.status !== "review" && slot.status !== "confirmed") return null;
 
   return (
     <Panel
@@ -524,6 +468,7 @@ export function AmenityReviewCard({
       <div className="grid gap-2">
         <Label htmlFor={`listing-${slot.key}-name`}>Listing name</Label>
         <Input
+          required
           id={`listing-${slot.key}-name`}
           value={slot.name}
           onChange={(event) => onChange({ name: event.target.value })}
@@ -532,19 +477,9 @@ export function AmenityReviewCard({
       </div>
 
       <div>
-        <div className="flex items-center justify-between gap-3">
-          <Label>
-            {slot.source === "sample"
-              ? "Saved sample amenities"
-              : slot.listing ? "Amenities Firecrawl found" : "Amenities"}
-          </Label>
-          <span className="data text-xs text-muted-foreground">
-            {slot.amenities.length} total
-          </span>
-        </div>
         {slot.amenities.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">
-            No amenities yet — add below.
+            No amenities found.
           </p>
         ) : (
           <ul className="mt-3 grid gap-2 lg:grid-cols-2" aria-label={`Airbnb ${slot.key} amenities`}>
@@ -552,138 +487,14 @@ export function AmenityReviewCard({
               <li key={amenity} className="flex items-center gap-2 text-sm">
                 <span aria-hidden className={cn("size-1.5 shrink-0", TONE_DOT_CLASS[slot.key === "A" ? "a" : "b"])} />
                 <span>{amenity}</span>
-                <button
-                  type="button"
-                  onClick={() => onChange({ amenities: slot.amenities.filter((item) => item !== amenity) })}
-                  className="text-muted-foreground hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label={`Remove ${amenity} from Airbnb ${slot.key}`}
-                >
-                  <X className="size-3.5" />
-                </button>
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      <div className="grid gap-2">
-        <Label htmlFor={`listing-${slot.key}-new-amenity`}>Add a missing amenity</Label>
-        <div className="flex gap-2">
-          <Input
-            id={`listing-${slot.key}-new-amenity`}
-            value={newAmenity}
-            onChange={(event) => setNewAmenity(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addAmenity();
-              }
-            }}
-            placeholder="e.g. Pool"
-          />
-          <Button type="button" variant="outline" onClick={addAmenity} disabled={!newAmenity.trim()}>
-            <Plus className="size-4" /> Add
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid gap-3 border-t border-border pt-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="font-semibold">Photos</h3>
-          <span className="data text-xs text-muted-foreground">{slot.images.length} selected</span>
-        </div>
-        {slot.images.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {slot.images.map((src, photoIndex) => (
-              <div key={src} className="group relative h-16 w-24 overflow-hidden border border-border bg-muted">
-                <Image
-                  src={src}
-                  alt={`${slot.name || `Airbnb ${slot.key}`} photo ${photoIndex + 1}`}
-                  fill
-                  unoptimized
-                  sizes="96px"
-                  className="object-cover"
-                />
-                <button
-                  type="button"
-                  onClick={() => onChange({ images: slot.images.filter((item) => item !== src) })}
-                  aria-label={`Remove photo ${photoIndex + 1} from Airbnb ${slot.key}`}
-                  className="absolute right-1 top-1 flex size-5 items-center justify-center bg-background/90 text-foreground hover:text-destructive"
-                >
-                  <X className="size-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="flex gap-2">
-          <Input
-            id={`listing-${slot.key}-new-photo`}
-            type="url"
-            inputMode="url"
-            value={newPhotoUrl}
-            onChange={(event) => setNewPhotoUrl(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                addPhoto();
-              }
-            }}
-            placeholder="https://a0.muscache.com/..."
-          />
-          <Button
-            type="button"
-            variant="outline"
-            onClick={addPhoto}
-            disabled={!sanitizeListingPhotoUrl(newPhotoUrl)}
-          >
-            <Plus className="size-4" /> Add
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid gap-3 border-t border-border pt-4">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="font-semibold">Listing highlights</h3>
-          <span className="text-xs text-muted-foreground">One item per line</span>
-        </div>
-        <Label htmlFor={`safety-${slot.key}`}>Safety &amp; property</Label>
-        <textarea id={`safety-${slot.key}`} rows={2}
-          className="w-full rounded-md border border-input bg-background p-2 text-sm"
-          value={(slot.safety ?? []).join("\n")}
-          onChange={event => onChange({ safety: event.target.value.split("\n") })}
-        />
-        {([
-          ["neighborhood", "Neighborhood highlights"], ["property", "Property details"],
-          ["booking", "Booking & cancellation"], ["houseRules", "House rules"],
-        ] as const).map(([category, label]) => (
-          <div key={category} className="grid gap-1">
-            <Label htmlFor={`highlights-${slot.key}-${category}`}>{label}</Label>
-            <textarea id={`highlights-${slot.key}-${category}`} rows={3}
-              className="w-full rounded-md border border-input bg-background p-2 text-sm"
-              placeholder="Add one item per line"
-              value={(slot.highlights?.[category] ?? []).join("\n")}
-              onChange={(event) => onChange({ highlights: { ...(slot.highlights ?? emptyHighlights()), [category]: event.target.value.split("\n") } })}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="grid gap-2 border-t border-border pt-4">
-        <h3 className="font-semibold">Location</h3>
-        <p className="text-sm">{slot.locationLabel ?? "Not available yet"}</p>
-        {slot.latitude === undefined && slot.longitude === undefined && (
-          <p className="text-xs text-muted-foreground">
-            Search below to place on map.
-          </p>
-        )}
-        {isValidAirbnbUrl(slot.url) && <a href={airbnbMapUrl(slot.url)} target="_blank" rel="noreferrer" className="text-sm underline">Check Airbnb’s map</a>}
-        <Label htmlFor={`location-${slot.key}`}>Find or correct location</Label>
-        <PlaceAutocomplete id={`location-${slot.key}`} placeholder="Search hotel name and city, or address"
-          onSelect={(place) => onChange({ latitude: place.latitude, longitude: place.longitude, locationLabel: place.formattedAddress, locationSource: "manual" })} />
-      </div>
-
       {children}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         {onRemove && <Button type="button" variant="ghost" onClick={onRemove}>Remove</Button>}
         {slot.url && <a
           href={slot.url}
@@ -693,13 +504,6 @@ export function AmenityReviewCard({
         >
           {slot.label ? "View listing" : "Check Airbnb page"} <ExternalLink className="size-3.5" />
         </a>}
-        <Button
-          type="button"
-          onClick={onConfirm}
-          disabled={!slot.name.trim() || slot.amenities.length === 0}
-        >
-          Confirm amenities
-        </Button>
       </div>
     </Panel>
   );
@@ -1635,7 +1439,19 @@ function LocalComparison() {
     setFormError(null);
   };
   const hasImportState = slots.some((slot) => slot.status !== "idle");
-  const canCompare = slots.every((slot) => slot.status === "confirmed");
+  const canCompare = slots.every(slot =>
+    (slot.status === "review" || slot.status === "confirmed") &&
+    slot.name.trim() && slot.amenities.length > 0
+  );
+  const compare = () => {
+    if (!canCompare) return;
+    const confirm = (slot: ListingSlot): ListingSlot => ({
+      ...slot, status: "confirmed", name: slot.name.trim(),
+    });
+    setSlots([confirm(slots[0]), confirm(slots[1])]);
+    setShowResults(true);
+    window.scrollTo(0, 0);
+  };
   const importing = slots.some((slot) => slot.status === "loading");
 
   return (
@@ -1755,18 +1571,7 @@ function LocalComparison() {
                 key={slot.key}
                 slot={slot}
                 onChange={(patch) => updateSlot(index as 0 | 1, patch)}
-                onConfirm={() => updateSlot(index as 0 | 1, { status: "confirmed", name: slot.name.trim() })}
                 onRetry={() => void importSlot(index as 0 | 1, slot.url)}
-                onManual={() =>
-                  updateSlot(index as 0 | 1, {
-                    status: "review",
-                    listing: undefined,
-                    name: `Airbnb ${slot.key}`,
-                    amenities: [],
-                    images: [],
-                    source: "manual",
-                  })
-                }
               />
             ))}
           </div>
@@ -1775,12 +1580,12 @@ function LocalComparison() {
 
       {hasImportState && (
         <section className="flex flex-col gap-3 border-t-2 border-foreground pt-6">
-          <Button type="button" size="lg" disabled={!canCompare} onClick={() => setShowResults(true)}>
-            Compare reviewed amenities
+          <Button type="button" size="lg" disabled={!canCompare} onClick={compare}>
+            Compare
           </Button>
-          {!canCompare && (
+          {!canCompare && slots.every(slot => slot.status === "review" || slot.status === "confirmed") && (
             <p className="text-center text-sm text-muted-foreground" aria-live="polite">
-              Review and confirm both amenity lists to continue.
+              Both stays need a name and imported amenities. Retry the import if amenities are missing.
             </p>
           )}
         </section>

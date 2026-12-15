@@ -44,3 +44,10 @@ test("handles empty and duplicate lists deterministically", () => {
     differences: [],
   });
 });
+
+test("excludes negative amenity labels before applying aliases", () => {
+  assert.deepEqual(normalizeAmenityList([
+    "No Wi-Fi", "Unavailable: Kitchen", "Washer (not included)", "Pets not allowed",
+    "Pool – not available", "Lake view", "No stairs",
+  ]), ["Lake view", "No stairs"]);
+});

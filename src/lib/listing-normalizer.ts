@@ -9,6 +9,7 @@
  */
 
 import type { FacilityId, StayListing } from "@/lib/types";
+import { normalizeAmenityLabel } from "@/lib/amenity-comparison";
 import { ALL_FACILITY_IDS } from "@/lib/facilities";
 import type {
   Confidence,
@@ -187,7 +188,7 @@ function extractAmenities(raw: Record<string, unknown>): string[] {
   const visit = (value: unknown) => {
     if (typeof value === "string") {
       const s = value.trim();
-      if (s) out.push(s);
+      if (normalizeAmenityLabel(s)) out.push(s);
       return;
     }
     if (Array.isArray(value)) {
@@ -197,10 +198,11 @@ function extractAmenities(raw: Record<string, unknown>): string[] {
     const rec = asRecord(value);
     if (rec) {
       // Airbnb lists unavailable amenities too — skip those.
-      if (rec.available === false) return;
+      if (rec.available === false || rec.isAvailable === false || rec.isPresent === false) return;
       const label = toStr(rec.title ?? rec.name ?? rec.label ?? rec.text);
-      if (label) out.push(label);
+      if (label && !normalizeAmenityLabel(label)) return;
       if (Array.isArray(rec.values)) rec.values.forEach(visit);
+      else if (label) out.push(label);
     }
   };
   visit(source);

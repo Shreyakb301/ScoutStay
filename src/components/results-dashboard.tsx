@@ -110,7 +110,7 @@ export function ResultsDashboard({
     return {
       key, label: `Stay ${key}`, status: "confirmed", name: stay.name,
       url: /^https?:\/\//i.test(stay.url) ? stay.url : "",
-      amenities: stay.amenities?.length ? stay.amenities : (stay.facilities ?? []).map(facilityLabel),
+      amenities: stay.amenities ?? (stay.facilities ?? []).map(facilityLabel),
       images: stay.images ?? [], highlights: stay.highlights, safety: stay.safety,
       price: stay.bookingPrice ?? estimate, nightly: stay.pricePerNight,
       estimatedPrice: !stay.bookingPrice && !!estimate,
