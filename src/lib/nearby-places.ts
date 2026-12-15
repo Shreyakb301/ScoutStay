@@ -36,14 +36,18 @@ function buildQuery(lat: number, lng: number, radius: number): string {
   return `
 [out:json][timeout:25];
 (
-  nwr["amenity"~"^(restaurant|fast_food|cafe|pharmacy|hospital|clinic|doctors|bar|pub|nightclub|biergarten|bus_station)$"]${around};
+  nwr["amenity"~"^(restaurant|fast_food|cafe|pharmacy|hospital|clinic|doctors|bar|pub|nightclub|biergarten)$"]${around};
   nwr["shop"~"^(supermarket|grocery|greengrocer|convenience|chemist)$"]${around};
-  node["highway"="bus_stop"]${around};
-  nwr["railway"~"^(station|tram_stop|halt|subway_entrance)$"]${around};
   nwr["leisure"~"^(park|garden)$"]${around};
   nwr["tourism"~"^(attraction|museum|gallery|viewpoint|zoo)$"]${around};
 );
-out center 600;`;
+out center 600;
+(
+  node["highway"="bus_stop"]${around};
+  nwr["amenity"="bus_station"]${around};
+  nwr["railway"~"^(station|tram_stop|halt|subway_entrance)$"]${around};
+);
+out center;`;
 }
 
 /**
@@ -146,16 +150,27 @@ export function categorizePlaces(
   rawPlaces: OverpassElement[]
 ): NearbyPlace[] {
   const places: NearbyPlace[] = [];
+  const seen = new Set<string>();
   for (const element of rawPlaces) {
+    // A station with a shop can appear in both Overpass result sets.
+    const id = `${element.type}/${element.id}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
     const tags = element.tags;
     if (!tags) continue;
-    const category = categoryForTags(tags);
-    if (!category) continue;
     const latitude = element.lat ?? element.center?.lat;
     const longitude = element.lon ?? element.center?.lon;
     if (latitude === undefined || longitude === undefined) continue;
+    const transitMode = tags.highway === "bus_stop" || tags.amenity === "bus_station"
+      ? "bus"
+      : ["station", "halt", "subway_entrance"].includes(tags.railway) && tags.station !== "tram"
+        ? "train"
+        : undefined;
+    const category = transitMode ? "transit" : categoryForTags(tags);
+    if (!category) continue;
     places.push({
-      id: `${element.type}/${element.id}`,
+      transitMode,
+      id,
       name: tags.name,
       category,
       latitude,

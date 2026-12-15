@@ -3,12 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { LngLat } from "@/lib/geocode";
-
-export interface TransitAssessment {
-  count: number;
-  names: string[];
-  radiusMeters: number;
-}
+import type { TransitDistances } from "@/lib/distances";
 
 export interface NeighborhoodHighlightGroup {
   count: number;
@@ -24,7 +19,7 @@ export interface NeighborhoodHighlights {
 }
 
 interface TransitAssessmentState {
-  assessments: Record<string, TransitAssessment>;
+  assessments: Record<string, TransitDistances>;
   highlights: Record<string, NeighborhoodHighlights>;
   errors: Record<string, string>;
   loading: boolean;
@@ -65,7 +60,7 @@ export function useTransitAssessment(
         });
         const result = (await response.json()) as {
           ok?: boolean;
-          assessments?: Record<string, TransitAssessment>;
+          assessments?: Record<string, TransitDistances>;
           highlights?: Record<string, NeighborhoodHighlights>;
           errors?: Record<string, string>;
         };

@@ -154,19 +154,8 @@ export function PlaceAutocomplete({
               ? `${transportMeta.label} suggestions`
               : "Place suggestions"
           }
-          className="absolute z-50 mt-1 max-h-64 w-full overflow-auto border border-border bg-popover p-1 text-popover-foreground shadow-md"
+          className="absolute z-50 mt-1 max-h-[min(16rem,40dvh)] w-full overflow-auto border border-border bg-popover p-1 text-popover-foreground shadow-md"
         >
-          {transportMeta && !error && (
-            <li
-              role="presentation"
-              className="flex items-center gap-2 border-b border-border px-3 py-2"
-            >
-              <ResultIcon className="size-3.5 text-signal" />
-              <span className="eyebrow text-foreground">
-                Searching {transportMeta.plural}
-              </span>
-            </li>
-          )}
           {error ? (
             <li className="px-3 py-2 text-sm text-nogo">{error}</li>
           ) : loading && suggestions.length === 0 ? (
@@ -198,11 +187,6 @@ export function PlaceAutocomplete({
                     <span className="min-w-0 truncate font-medium">
                       {suggestion.placeName}
                     </span>
-                    {transportMeta && (
-                      <span className="eyebrow shrink-0 border border-border px-1 py-0.5 text-[0.55rem]">
-                        {transportMeta.label}
-                      </span>
-                    )}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {suggestion.formattedAddress}

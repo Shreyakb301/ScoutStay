@@ -1,3 +1,4 @@
+import { nearestTransit, type TransitDistances } from "@/lib/distances";
 import {
   countNearbyPlaces,
   DEFAULT_NEARBY_RADIUS_M,
@@ -51,10 +52,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const assessments: Record<
-    string,
-    { count: number; names: string[]; radiusMeters: number }
-  > = {};
+  const assessments: Record<string, TransitDistances> = {};
   const highlights: Record<
     string,
     {
@@ -75,7 +73,6 @@ export async function POST(request: Request): Promise<Response> {
           location.longitude,
           DEFAULT_NEARBY_RADIUS_M
         );
-        const transit = places.filter((place) => place.category === "transit");
         const counts = countNearbyPlaces(places);
         const namesFor = (categories: string[]) =>
           places
@@ -83,14 +80,10 @@ export async function POST(request: Request): Promise<Response> {
             .map((place) => place.name)
             .filter((name): name is string => Boolean(name))
             .slice(0, 3);
-        assessments[location.key] = {
-          count: counts.transit,
-          names: transit
-            .map((place) => place.name)
-            .filter((name): name is string => Boolean(name))
-            .slice(0, 3),
-          radiusMeters: DEFAULT_NEARBY_RADIUS_M,
-        };
+        const distances = nearestTransit(location, places, DEFAULT_NEARBY_RADIUS_M);
+        if (distances.bus != null || distances.train != null) {
+          assessments[location.key] = distances;
+        }
         highlights[location.key] = {
           radiusMeters: DEFAULT_NEARBY_RADIUS_M,
           food: {

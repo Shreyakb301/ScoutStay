@@ -9,7 +9,8 @@ import { Hand, MapPinOff, Maximize2, Minus, Plus } from "lucide-react";
 import type { AirportIntelligence } from "@/lib/airport-intelligence";
 
 export interface ComparisonMapPoint {
-  key: "A" | "B";
+  label?: string;
+  key: "A" | "B" | "C" | "D" | "E";
   name: string;
   url: string;
   latitude?: number;
@@ -25,7 +26,7 @@ export interface VisitMapPoint {
   longitude: number;
 }
 
-function pointIcon(key: "A" | "B"): L.DivIcon {
+function pointIcon(key: "A" | "B" | "C" | "D" | "E"): L.DivIcon {
   const background = key === "A" ? "#dc7b21" : "#1f2937";
   const shift = key === "A" ? -18 : 18;
   return L.divIcon({
@@ -76,6 +77,8 @@ interface AirportMarkerData {
 }
 
 function fitAllPoints(map: L.Map, positions: [number, number][]) {
+  // A scheduled frame can outlive the map during navigation or Fast Refresh.
+  if (!map.getContainer().isConnected || !map.getPane("mapPane")) return;
   map.stop();
   map.invalidateSize({ pan: false });
   if (positions.length === 1) {
@@ -262,21 +265,21 @@ export function ComparisonLocationMap({
           >
             <Popup offset={[0, -8]}>
               <div className="min-w-44 text-sm">
-                <p className="font-semibold">Airbnb {point.key}</p>
+                <p className="font-semibold">{point.label ?? `Airbnb ${point.key}`}</p>
                 <p className="mt-1">{point.name}</p>
                 {point.locationLabel ? (
                   <p className="mt-1 text-xs text-slate-500">
                     {point.locationLabel} · approximate area
                   </p>
                 ) : null}
-                <a
+                {point.url && <a
                   href={point.url}
                   target="_blank"
                   rel="noreferrer"
                   className="mt-2 inline-block text-xs underline"
                 >
-                  Open Airbnb listing
-                </a>
+                  Open listing
+                </a>}
               </div>
             </Popup>
           </Marker>
@@ -296,7 +299,7 @@ export function ComparisonLocationMap({
                 </p>
                 {marker.listings.map((listing) => (
                   <p key={listing.key} className="mt-1 text-xs text-slate-600">
-                    From Airbnb {listing.key}: {listing.distanceKm} km · ~{listing.driveMinutes} min
+                    From {listing.key}: {listing.distanceKm} km · ~{listing.driveMinutes} min
                     {listing.source === "estimate" ? " estimated" : " drive"}
                   </p>
                 ))}
